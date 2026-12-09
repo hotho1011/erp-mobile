@@ -440,6 +440,30 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
     }
   }
 
+  /// Chấm công ra kết thúc ca nên hỏi lại cho chắc, tránh bấm nhầm với nút chấm công vào (chấm công vào không hỏi).
+  Future<bool> _confirmCheckOut() async {
+    final now = DateTime.now();
+    final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('attendance.confirm_checkout.title'.tr()),
+        content: Text('attendance.confirm_checkout.message'.tr(args: {'time': time})),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('attendance.confirm_checkout.cancel'.tr()),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('attendance.confirm_checkout.confirm'.tr()),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _handleCheckOut() async {
     if (_isCurrentMonthClosed) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -450,6 +474,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> with SingleTickerPr
       );
       return;
     }
+    if (!await _confirmCheckOut()) return;
+    if (!mounted) return;
     setState(() => _isPunching = true);
     try {
       final fix = await _fixForPunch();
