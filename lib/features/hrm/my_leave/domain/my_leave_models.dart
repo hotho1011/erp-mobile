@@ -65,6 +65,15 @@ class HrmLeaveTypeBalance {
   final double? carryover;
   final String unit; // DAYS | HOURS
 
+  /// Quỹ CẢ NĂM theo chính sách (định mức + thâm niên, như web `projectedEntitlement`); null khi loại phép không có lịch theo HĐ.
+  final double? projectedEntitlement;
+
+  /// Phép thâm niên cả năm theo chính sách (đã nằm trong [projectedEntitlement]).
+  final double projectedSeniority;
+
+  /// Phép thâm niên đã cộng vào quỹ đến hiện tại (đã nằm trong [accrued]).
+  final double seniorityAccrued;
+
   const HrmLeaveTypeBalance({
     required this.leaveTypeId,
     required this.leaveTypeName,
@@ -79,7 +88,17 @@ class HrmLeaveTypeBalance {
     required this.available,
     this.carryover,
     this.unit = 'DAYS',
+    this.projectedEntitlement,
+    this.projectedSeniority = 0,
+    this.seniorityAccrued = 0,
   });
+
+  /// Tổng phép được hưởng cả năm để HIỂN THỊ: quỹ cả năm theo chính sách (gồm thâm niên) nếu có, không thì phần đã được hưởng
+  /// (tồn đầu năm + phát sinh + điều chỉnh). Cùng cách web tính "tổng" ở trang chủ nhân sự: người có phép thâm niên thấy 13, không phải 12.
+  double get totalEntitlement => projectedEntitlement ?? entitlement;
+
+  /// Phép thâm niên hiển thị: cả năm theo chính sách, không có thì phần đã cộng.
+  double get seniorityTotal => projectedSeniority > 0 ? projectedSeniority : seniorityAccrued;
 
   static double _num(dynamic v) => (v as num?)?.toDouble() ?? double.tryParse('${v ?? ''}') ?? 0.0;
 
@@ -98,6 +117,9 @@ class HrmLeaveTypeBalance {
       available: _num(json['available'] ?? json['remaining']),
       carryover: json['carryover'] != null ? _num(json['carryover']) : null,
       unit: (json['leaveUnit'] ?? json['leave_unit'] ?? json['unit'] ?? 'DAYS').toString().toUpperCase(),
+      projectedEntitlement: json['projectedEntitlement'] != null ? _num(json['projectedEntitlement']) : null,
+      projectedSeniority: _num(json['projectedSeniority']),
+      seniorityAccrued: _num(json['seniorityAccrued']),
     );
   }
 }
@@ -114,6 +136,22 @@ class HrmMyLeaveBalances {
     this.summary,
     required this.balances,
   });
+
+  /// Các quỹ phép năm của nhân viên.
+  List<HrmLeaveTypeBalance> get annualBalances => balances.where((b) => b.isAnnual).toList();
+
+  /// TỔNG phép năm được hưởng cả năm (gồm thâm niên): cộng quỹ cả năm của các loại phép năm; không có quỹ phép năm thì lấy tóm tắt.
+  double get annualTotalEntitlement {
+    final rows = annualBalances;
+    if (rows.isEmpty) return summary?.entitlement ?? 0;
+    return rows.fold<double>(0, (sum, b) => sum + b.totalEntitlement);
+  }
+
+  /// Phép thâm niên trong tổng phép năm (0 khi không có).
+  double get annualSeniority => annualBalances.fold<double>(0, (sum, b) => sum + b.seniorityTotal);
+
+  /// Phần định mức (không gồm thâm niên) trong tổng phép năm.
+  double get annualBase => annualTotalEntitlement - annualSeniority;
 
   factory HrmMyLeaveBalances.fromJson(Map<String, dynamic> json) {
     final rawBalances = (json['balances'] as List?) ?? const [];

@@ -159,9 +159,9 @@ class EmployeeLeaveBalanceCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    buildLeaveStatCell('leave.card.entitlement'.tr(), formatNumber(row.entitlement)),
+                    buildLeaveStatCell('leave.card.entitlement'.tr(), formatNumber(row.totalEntitlement)),
                     const SizedBox(width: 10),
-                    buildLeaveStatCell('leave.card.seniority'.tr(), '+${formatNumber(row.seniorityDays)}', color: const Color(0xFF059669)),
+                    buildLeaveStatCell('leave.card.seniority'.tr(), '+${formatNumber(row.seniority)}', color: const Color(0xFF059669)),
                     const SizedBox(width: 10),
                     buildLeaveStatCell('leave.card.carryover_short'.tr(), formatNumber(row.carryover)),
                     const SizedBox(width: 10),

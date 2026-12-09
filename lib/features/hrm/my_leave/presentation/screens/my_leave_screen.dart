@@ -210,6 +210,16 @@ class _MyLeaveScreenState extends State<MyLeaveScreen> with SingleTickerProvider
               style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 12),
+            // Tổng phép năm cả năm theo chính sách, GỒM phép thâm niên (như web): người có thâm niên thấy 13, không phải 12.
+            _kpiCard(
+              'Tổng phép năm',
+              formatViDecimal(_leaveData!.annualTotalEntitlement),
+              const Color(0xFF2563EB),
+              subtitle: _leaveData!.annualSeniority > 0
+                  ? 'Định mức ${formatViDecimal(_leaveData!.annualBase)} + thâm niên ${formatViDecimal(_leaveData!.annualSeniority)}'
+                  : 'Theo chính sách của công ty',
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -239,7 +249,7 @@ class _MyLeaveScreenState extends State<MyLeaveScreen> with SingleTickerProvider
                     'Đã dùng',
                     formatViDecimal(summary.used),
                     const Color(0xFF0F172A),
-                    subtitle: 'Tổng được hưởng: ${formatViDecimal(summary.entitlement)}',
+                    subtitle: 'Tổng phép năm: ${formatViDecimal(_leaveData!.annualTotalEntitlement)}',
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -319,6 +329,22 @@ class _MyLeaveScreenState extends State<MyLeaveScreen> with SingleTickerProvider
                           Expanded(child: _miniMetric('Điều chỉnh', formatViDecimal(b.adjusted))),
                         ],
                       ),
+                      if (b.isAnnual) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(child: _miniMetric('Tổng phép năm', formatViDecimal(b.totalEntitlement))),
+                            Expanded(
+                              child: _miniMetric(
+                                'Trong đó thâm niên',
+                                b.seniorityTotal > 0 ? '+${formatViDecimal(b.seniorityTotal)}' : '0',
+                                valueColor: b.seniorityTotal > 0 ? const Color(0xFF059669) : const Color(0xFF0F172A),
+                              ),
+                            ),
+                            const Expanded(child: SizedBox.shrink()),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Row(
                         children: [

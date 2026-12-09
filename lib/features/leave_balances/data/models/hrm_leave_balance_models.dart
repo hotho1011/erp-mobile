@@ -26,6 +26,9 @@ class HrmLeaveBalanceItem {
   final String? eligibleFrom;
   final int seniorityTierYears;
 
+  /// Phép thâm niên cả năm theo chính sách (đã nằm trong [projectedEntitlement]).
+  final double projectedSeniority;
+
   const HrmLeaveBalanceItem({
     required this.id,
     required this.employeeId,
@@ -50,7 +53,15 @@ class HrmLeaveBalanceItem {
     this.signDate,
     this.eligibleFrom,
     this.seniorityTierYears = 0,
+    this.projectedSeniority = 0,
   });
+
+  /// TỔNG phép năm hiển thị: quỹ cả năm theo chính sách (định mức + thâm niên, như web) nếu có, không thì phần đã được hưởng.
+  /// Người có phép thâm niên thấy 13 chứ không phải 12; [seniority] đã NẰM TRONG tổng này, không cộng thêm lần nữa.
+  double get totalEntitlement => projectedEntitlement ?? entitlement;
+
+  /// Phép thâm niên hiển thị: cả năm theo chính sách, không có thì phần thâm niên đã cộng.
+  double get seniority => projectedSeniority > 0 ? projectedSeniority : seniorityDays;
 
   static double _toDouble(dynamic val, [double fallback = 0.0]) {
     if (val == null) return fallback;
@@ -95,6 +106,7 @@ class HrmLeaveBalanceItem {
       signDate: json['signDate']?.toString() ?? json['sign_date']?.toString(),
       eligibleFrom: json['eligibleFrom']?.toString() ?? json['eligible_from']?.toString(),
       seniorityTierYears: _toInt(json['seniorityTierYears'] ?? json['seniority_tier_years']),
+      projectedSeniority: _toDouble(json['projectedSeniority'] ?? json['projected_seniority']),
     );
   }
 

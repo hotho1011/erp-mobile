@@ -123,8 +123,8 @@ class _LeaveBalanceDetailSheetState extends State<LeaveBalanceDetailSheet> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildHeaderMetric('leave.card.entitlement'.tr(), _formatNumber(b.entitlement)),
-                _buildHeaderMetric('leave.card.seniority'.tr(), '+${_formatNumber(b.seniorityDays)}', color: const Color(0xFF059669)),
+                _buildHeaderMetric('leave.card.entitlement'.tr(), _formatNumber(b.totalEntitlement)),
+                _buildHeaderMetric('leave.card.seniority'.tr(), '+${_formatNumber(b.seniority)}', color: const Color(0xFF059669)),
                 _buildHeaderMetric('leave.detail.carryover'.tr(), _formatNumber(b.carryover)),
                 _buildHeaderMetric('leave.card.used'.tr(), _formatNumber(b.used), color: const Color(0xFFDC2626)),
                 _buildHeaderMetric('leave.card.remaining'.tr(), 'leave.days_changed'.tr(args: {'days': _formatNumber(b.remaining)}),
