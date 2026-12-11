@@ -23,12 +23,7 @@ class CareerEventTimelineItem extends StatelessWidget {
     if (ev.isSalary) {
       final title = ev.title ?? 'profile.work.salary_change_title'.tr();
       final amount = ev.baseSalary != null ? ': ${Formatters.formatCurrency(ev.baseSalary)}' : '';
-      final type = switch (ev.salaryType) {
-        'NET' => ' (Net)',
-        'GROSS' => ' (Gross)',
-        _ => '',
-      };
-      return '$title$amount$type';
+      return '$title$amount';
     }
     final title = ev.title ?? 'profile.work.contract_labor'.tr();
     return ev.isDecision && ev.positionName != null ? '$title: ${ev.positionName}' : title;

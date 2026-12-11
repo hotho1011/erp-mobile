@@ -56,7 +56,6 @@ class CareerEventView {
   final bool pending;
   final bool expired;
   final num? baseSalary;
-  final String? salaryType;
 
   const CareerEventView({
     required this.id,
@@ -76,7 +75,6 @@ class CareerEventView {
     this.pending = false,
     this.expired = false,
     this.baseSalary,
-    this.salaryType,
   });
 
   /// Đọc một phần tử của `career-events`, hoặc phần tử dựng từ hợp đồng (màn cũ ghép `effectiveFrom`, `contractCode`).
@@ -105,7 +103,6 @@ class CareerEventView {
       pending: _bool(json['pending']),
       expired: _bool(json['expired']),
       baseSalary: _num(json['baseSalary']),
-      salaryType: _str(json['salaryType'])?.toUpperCase(),
     );
   }
 
@@ -133,7 +130,6 @@ List<CareerEventView> parseCareerEvents(Iterable<dynamic> raw) => [
 /// Một mức lương trong lịch sử (`HrmSalaryEntry`).
 class SalaryEntry {
   final num? baseSalary;
-  final String? salaryType;
   final String currency;
   final String? effectiveFrom;
   final String? effectiveTo;
@@ -141,7 +137,6 @@ class SalaryEntry {
 
   const SalaryEntry({
     this.baseSalary,
-    this.salaryType,
     this.currency = 'VND',
     this.effectiveFrom,
     this.effectiveTo,
@@ -153,7 +148,6 @@ class SalaryEntry {
     if (json == null) return null;
     return SalaryEntry(
       baseSalary: _num(json['baseSalary']),
-      salaryType: _str(json['salaryType'])?.toUpperCase(),
       currency: _str(json['currency']) ?? 'VND',
       effectiveFrom: _str(json['effectiveFrom']),
       effectiveTo: _str(json['effectiveTo']),
@@ -209,13 +203,6 @@ class MySalaryResult {
     return MySalaryResult(error: message ?? '');
   }
 }
-
-/// Khoá i18n cho loại lương GROSS/NET, giống `SALARY_TYPE_LABELS` của web.
-String? salaryTypeLabelKey(String? type) => switch (type?.toUpperCase()) {
-      'GROSS' => 'profile.salary.type_gross',
-      'NET' => 'profile.salary.type_net',
-      _ => null,
-    };
 
 /// Tab của màn "Hồ sơ và thu nhập".
 enum ProfileIncomeTab { profile, salary, payslips }

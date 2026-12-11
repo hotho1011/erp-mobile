@@ -236,8 +236,6 @@ class _PersonnelDecisionDetailSheetState extends State<PersonnelDecisionDetailSh
                         before: _formatMoney(decision.fromBaseSalary),
                         after: _formatMoney(decision.toBaseSalary),
                       ),
-                      if (decision.toSalaryType != null)
-                        _buildDataRow('hrm_decisions.row_salary_type'.tr(), decision.toSalaryType == 'GROSS' ? 'Gross' : 'Net'),
                     ],
                   ]),
                   const SizedBox(height: 14),

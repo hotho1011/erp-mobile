@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:power_quality_analysis/core/i18n/app_i18n.dart';
 import 'package:power_quality_analysis/features/hrm/decisions/presentation/widgets/dialog_parts/decision_salary_form.dart';
 
-Widget _form({double? current, required TextEditingController pct, required TextEditingController delta, required TextEditingController base}) {
+Widget _form({bool alwaysChanged = false, double? current, required TextEditingController pct, required TextEditingController delta, required TextEditingController base}) {
   return MaterialApp(
     home: Scaffold(
       body: SingleChildScrollView(
@@ -12,14 +12,13 @@ Widget _form({double? current, required TextEditingController pct, required Text
           width: 360,
           child: DecisionSalaryForm(
             salaryChanged: true,
+            alwaysChanged: alwaysChanged,
             onSalaryChangedToggle: (_) {},
             currentSalary: current,
             pctCtrl: pct,
             deltaCtrl: delta,
             onPctChanged: () {},
             onDeltaChanged: () {},
-            salaryType: 'GROSS',
-            onSalaryTypeChanged: (_) {},
             baseSalaryCtrl: base,
             onBaseSalaryChanged: () {},
           ),
@@ -48,6 +47,18 @@ void main() {
     expect(find.textContaining('Mức hiện tại'), findsOneWidget);
     expect(find.textContaining('Ngạch'), findsNothing);
     expect(find.textContaining('Bậc lương'), findsNothing);
+    expect(find.textContaining('Gross'), findsNothing);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('điều chỉnh lương: không có ô bật tắt đổi lương, vẫn có ô lương mới', (tester) async {
+    final pct = TextEditingController();
+    final delta = TextEditingController();
+    final base = TextEditingController();
+    await tester.pumpWidget(_form(alwaysChanged: true, current: 10000000, pct: pct, delta: delta, base: base));
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.byKey(const Key('decision_salary_pct')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

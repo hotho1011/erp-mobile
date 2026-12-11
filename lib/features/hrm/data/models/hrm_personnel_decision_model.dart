@@ -21,7 +21,6 @@ class HrmPersonnelDecision {
   final String? toUnitName;
   final String? toManagerName;
   final bool salaryChanged;
-  final String? toSalaryType;
   final double? toBaseSalary;
   final String? attachmentId;
   final String? createdBy;
@@ -60,7 +59,6 @@ class HrmPersonnelDecision {
     this.toUnitName,
     this.toManagerName,
     this.salaryChanged = false,
-    this.toSalaryType,
     this.toBaseSalary,
     this.attachmentId,
     this.createdBy,
@@ -107,7 +105,6 @@ class HrmPersonnelDecision {
       toUnitName: json['toUnitName']?.toString() ?? json['to_unit_name']?.toString(),
       toManagerName: json['toManagerName']?.toString() ?? json['to_manager_name']?.toString(),
       salaryChanged: json['salaryChanged'] == true || json['salary_changed'] == true,
-      toSalaryType: json['toSalaryType']?.toString() ?? json['to_salary_type']?.toString(),
       toBaseSalary: parseNum(json['toBaseSalary'] ?? json['to_base_salary']),
       attachmentId: json['attachmentId']?.toString() ?? json['attachment_id']?.toString(),
       createdBy: json['createdBy']?.toString() ?? json['created_by']?.toString(),

@@ -63,7 +63,6 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
 
   bool _salaryChanged = false;
   late TextEditingController _baseSalaryCtrl;
-  String _salaryType = 'GROSS';
 
   late final TextEditingController _pctCtrl = TextEditingController();
   late final TextEditingController _deltaCtrl = TextEditingController();
@@ -81,6 +80,7 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
     'CONCURRENT': 'hrm_decisions.type_concurrent'.tr(),
     'DISMISS': 'hrm_decisions.type_dismiss'.tr(),
     'REVOKE': 'hrm_decisions.type_revoke'.tr(),
+    'SALARY_ADJUST': 'hrm_decisions.type_salary_adjust'.tr(),
   };
 
   @override
@@ -101,11 +101,10 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
     _reasonCtrl = TextEditingController(text: d?.reason ?? '');
     _selectedPositionNodeId = d?.toPositionNodeId;
 
-    _salaryChanged = d?.salaryChanged ?? false;
+    _salaryChanged = (d?.salaryChanged ?? false) || _salaryOnly;
     _baseSalaryCtrl = TextEditingController(
       text: d?.toBaseSalary != null ? moneyInputText(d!.toBaseSalary!.toInt(), zeroAsEmpty: false) : '',
     );
-    _salaryType = d?.toSalaryType ?? 'GROSS';
 
     if (_selectedEmployeeId != null) {
       _loadAppointmentContext(_selectedEmployeeId!);
@@ -167,6 +166,9 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
       _decisionType == 'TRANSFER' ||
       _decisionType == 'CONCURRENT';
 
+  /// Điều chỉnh lương: chỉ đổi mức lương, luôn lập để duyệt.
+  bool get _salaryOnly => _decisionType == 'SALARY_ADJUST';
+
   bool get _showsTargetPosition =>
       _isPositionChanging || _decisionType == 'REVOKE';
 
@@ -208,6 +210,13 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
       }
     }
 
+    if (_salaryOnly && (tryParseMoney(_baseSalaryCtrl.text) ?? 0) <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('hrm_decisions.salary_required'.tr())),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       final dateStr =
@@ -222,10 +231,8 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
         'reason': _reasonCtrl.text.trim(),
         'toPositionNodeId': _showsTargetPosition ? _selectedPositionNodeId : null,
         'salaryChanged': _salaryChanged,
-        if (_salaryChanged) ...{
-          'toSalaryType': _salaryType,
-          'toBaseSalary': tryParseMoney(_baseSalaryCtrl.text),
-        },
+        if (_salaryChanged) 'toBaseSalary': tryParseMoney(_baseSalaryCtrl.text),
+        if (_salaryOnly) 'mode': 'APPLY',
       };
 
       if (widget.decision != null) {
@@ -379,6 +386,11 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
                       decisionType: _decisionType,
                       onDecisionTypeChanged: (newType) {
                         setState(() {
+                          if (newType == 'SALARY_ADJUST') {
+                            _salaryChanged = true;
+                          } else if (_decisionType == 'SALARY_ADJUST') {
+                            _salaryChanged = false;
+                          }
                           _decisionType = newType;
                           _mode = (newType == 'CONCURRENT') ? 'CONCURRENT' : 'REPLACE';
                         });
@@ -436,12 +448,14 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
                       beforeSalary: beforeSalary,
                       afterSalary: afterSalary,
                       isSalaryChanged: isSalaryChanged,
+                      salaryOnly: _salaryOnly,
                     ),
                     const SizedBox(height: 14),
 
                     // 5. KHUNG ĐIỀU CHỈNH LƯƠNG (mức hiện tại, tăng %, loại lương, lương cơ bản mới)
                     DecisionSalaryForm(
                       salaryChanged: _salaryChanged,
+                      alwaysChanged: _salaryOnly,
                       onSalaryChangedToggle: (val) {
                         setState(() => _salaryChanged = val);
                       },
@@ -450,10 +464,6 @@ class _PersonnelDecisionDialogState extends State<PersonnelDecisionDialog> {
                       deltaCtrl: _deltaCtrl,
                       onPctChanged: () => _onRaiseEdited(SalaryRaiseField.pct),
                       onDeltaChanged: () => _onRaiseEdited(SalaryRaiseField.delta),
-                      salaryType: _salaryType,
-                      onSalaryTypeChanged: (type) {
-                        setState(() => _salaryType = type);
-                      },
                       baseSalaryCtrl: _baseSalaryCtrl,
                       onBaseSalaryChanged: () => _onRaiseEdited(SalaryRaiseField.base),
                     ),

@@ -4,10 +4,13 @@ import '../../../../../../core/i18n/app_i18n.dart';
 import '../../../../../../core/utils/money_input_formatter.dart';
 
 /// Khung điều chỉnh lương trong quyết định nhân sự: mức hiện tại, tăng (%) / tăng thêm (đ) liên động với lương mới.
-/// Lương hoàn toàn theo số nhập, không còn ngạch bậc.
+/// Lương hoàn toàn theo số nhập, không còn ngạch bậc hay Gross/Net.
 class DecisionSalaryForm extends StatelessWidget {
   final bool salaryChanged;
   final ValueChanged<bool> onSalaryChangedToggle;
+
+  /// Quyết định điều chỉnh lương: luôn đổi lương, không có ô bật/tắt.
+  final bool alwaysChanged;
 
   /// Mức lương đang áp dụng (null hoặc 0: ẩn các ô tăng).
   final double? currentSalary;
@@ -15,8 +18,6 @@ class DecisionSalaryForm extends StatelessWidget {
   final TextEditingController deltaCtrl;
   final VoidCallback onPctChanged;
   final VoidCallback onDeltaChanged;
-  final String salaryType;
-  final ValueChanged<String> onSalaryTypeChanged;
   final TextEditingController baseSalaryCtrl;
   final VoidCallback onBaseSalaryChanged;
 
@@ -24,13 +25,12 @@ class DecisionSalaryForm extends StatelessWidget {
     super.key,
     required this.salaryChanged,
     required this.onSalaryChangedToggle,
+    this.alwaysChanged = false,
     required this.currentSalary,
     required this.pctCtrl,
     required this.deltaCtrl,
     required this.onPctChanged,
     required this.onDeltaChanged,
-    required this.salaryType,
-    required this.onSalaryTypeChanged,
     required this.baseSalaryCtrl,
     required this.onBaseSalaryChanged,
   });
@@ -63,6 +63,7 @@ class DecisionSalaryForm extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!alwaysChanged)
           InkWell(
             onTap: () => onSalaryChangedToggle(!salaryChanged),
             child: Row(
@@ -85,7 +86,7 @@ class DecisionSalaryForm extends StatelessWidget {
             ),
           ),
           if (salaryChanged) ...[
-            const SizedBox(height: 12),
+            if (!alwaysChanged) const SizedBox(height: 12),
             if (currentSalary != null) ...[
               Row(
                 children: [
@@ -146,53 +147,12 @@ class DecisionSalaryForm extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
-            // Row 2: Loại lương & Lương cơ bản (đ)
+            // Lương cơ bản mới (đ)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Loại lương
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      buildDecisionFieldLabel('hrm_decisions.salary_type'.tr()),
-                      DropdownButtonFormField<String>(
-                        initialValue: salaryType,
-                        menuMaxHeight: 200,
-                        borderRadius: BorderRadius.circular(8),
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                          ),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'GROSS',
-                            child: Text('Gross', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                          ),
-                          DropdownMenuItem(
-                            value: 'NET',
-                            child: Text('Net', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) onSalaryTypeChanged(v);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
                 // Lương cơ bản (đ)
                 Expanded(
-                  flex: 3,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

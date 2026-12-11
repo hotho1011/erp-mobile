@@ -86,11 +86,9 @@ void main() {
         'endDate': null,
         'pending': true,
         'baseSalary': '15000000',
-        'salaryType': 'gross',
       });
       expect(ev.isSalary, isTrue);
       expect(ev.baseSalary, 15000000);
-      expect(ev.salaryType, 'GROSS');
       expect(ev.badges, [CareerEventBadge.pending]);
       expect(ev.rangeEnd, isNull);
     });
@@ -128,7 +126,6 @@ void main() {
       'data': {
         'current': {
           'baseSalary': 12000000,
-          'salaryType': 'GROSS',
           'currency': 'VND',
           'effectiveFrom': '2026-01-01',
           'effectiveTo': null,
@@ -136,15 +133,14 @@ void main() {
         },
         'upcoming': {
           'baseSalary': '15000000',
-          'salaryType': 'NET',
           'currency': 'VND',
           'effectiveFrom': '2027-01-01',
           'effectiveTo': null,
           'changeReason': null,
         },
         'history': [
-          {'baseSalary': 15000000, 'salaryType': 'NET', 'effectiveFrom': '2027-01-01'},
-          {'baseSalary': 12000000, 'salaryType': 'GROSS', 'effectiveFrom': '2026-01-01', 'effectiveTo': '2026-12-31'},
+          {'baseSalary': 15000000, 'effectiveFrom': '2027-01-01'},
+          {'baseSalary': 12000000, 'effectiveFrom': '2026-01-01', 'effectiveTo': '2026-12-31'},
           'rác',
         ],
         'asOf': '2026-12-10',
@@ -157,7 +153,6 @@ void main() {
       expect(s.current?.baseSalary, 12000000);
       expect(s.current?.changeReason, 'Tăng lương định kỳ');
       expect(s.upcoming?.baseSalary, 15000000);
-      expect(s.upcoming?.salaryType, 'NET');
       expect(s.history, hasLength(2));
       expect(s.history.last.effectiveTo, '2026-12-31');
       expect(s.asOf, '2026-12-10');
@@ -184,12 +179,6 @@ void main() {
       expect(failed.error, 'Lỗi');
       expect(MySalaryResult.fromResponse(null, null).error, '');
     });
-
-    test('nhãn loại lương giống web', () {
-      expect(salaryTypeLabelKey('GROSS'), 'profile.salary.type_gross');
-      expect(salaryTypeLabelKey('net'), 'profile.salary.type_net');
-      expect(salaryTypeLabelKey(null), isNull);
-    });
   });
 
   group('Tab "Mức lương" theo quyền', () {
@@ -215,14 +204,12 @@ void main() {
     });
   });
 
-  test('chữ tiếng Việt của nhãn trạng thái và loại lương', () {
+  test('chữ tiếng Việt của nhãn trạng thái', () {
     final vi = jsonDecode(File('assets/translations/vi.json').readAsStringSync()) as Map<String, dynamic>;
     expect(vi['profile.work.badge_pending'], 'Chờ hiệu lực');
     expect(vi['profile.work.badge_expired'], 'Đã hết hiệu lực');
     expect(vi['profile.work.badge_applied'], 'Đã áp dụng');
     expect(vi['profile.work.issue_date'], contains('Ngày ban hành'));
     expect(vi['profile.screen.tab_salary'], 'Mức lương');
-    expect(vi['profile.salary.type_gross'], 'Gross (trước thuế)');
-    expect(vi['profile.salary.type_net'], 'Net (thực nhận)');
   });
 }

@@ -12,6 +12,9 @@ class DecisionCompareCard extends StatelessWidget {
   final String afterSalary;
   final bool isSalaryChanged;
 
+  /// Điều chỉnh lương: không có dòng chức danh, đơn vị.
+  final bool salaryOnly;
+
   const DecisionCompareCard({
     super.key,
     required this.beforePosition,
@@ -23,6 +26,7 @@ class DecisionCompareCard extends StatelessWidget {
     required this.beforeSalary,
     required this.afterSalary,
     required this.isSalaryChanged,
+    this.salaryOnly = false,
   });
 
   @override
@@ -77,20 +81,22 @@ class DecisionCompareCard extends StatelessWidget {
                   ),
                 ],
               ),
-              // Chức danh
-              _buildRow(
-                label: 'hrm_decisions.compare_position'.tr(),
-                before: beforePosition,
-                after: afterPosition,
-                isChanged: isPosChanged,
-              ),
-              // Đơn vị
-              _buildRow(
-                label: 'hrm_decisions.compare_unit'.tr(),
-                before: beforeUnit,
-                after: afterUnit,
-                isChanged: isUnitChanged,
-              ),
+              if (!salaryOnly) ...[
+                // Chức danh
+                _buildRow(
+                  label: 'hrm_decisions.compare_position'.tr(),
+                  before: beforePosition,
+                  after: afterPosition,
+                  isChanged: isPosChanged,
+                ),
+                // Đơn vị
+                _buildRow(
+                  label: 'hrm_decisions.compare_unit'.tr(),
+                  before: beforeUnit,
+                  after: afterUnit,
+                  isChanged: isUnitChanged,
+                ),
+              ],
               // Lương cơ bản
               _buildRow(
                 label: 'hrm_decisions.compare_base_salary'.tr(),

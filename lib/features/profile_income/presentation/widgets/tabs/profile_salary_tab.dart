@@ -20,11 +20,6 @@ class ProfileSalaryTabContent extends StatelessWidget {
     required this.onRefresh,
   });
 
-  static String typeLabel(String? type) {
-    final key = salaryTypeLabelKey(type);
-    return key != null ? key.tr() : (type ?? '----');
-  }
-
   static String formatDate(String? raw) => Formatters.formatDate(raw);
 
   /// Số tiền kiểu web `formatMoneyVnd`: trống thì "----".
@@ -82,10 +77,7 @@ class ProfileSalaryTabContent extends StatelessWidget {
               amount: current != null ? money(current.baseSalary) : null,
               detail: current == null
                   ? null
-                  : [
-                      typeLabel(current.salaryType),
-                      'profile.salary.applied_from'.tr(args: {'date': formatDate(current.effectiveFrom)}),
-                    ].join(' · '),
+                  : 'profile.salary.applied_from'.tr(args: {'date': formatDate(current.effectiveFrom)}),
               empty: loading ? 'profile.salary.loading'.tr() : 'profile.salary.current_empty'.tr(),
             ),
             const SizedBox(height: 10),
@@ -101,10 +93,7 @@ class ProfileSalaryTabContent extends StatelessWidget {
               amount: upcoming != null ? money(upcoming.baseSalary) : null,
               detail: upcoming == null
                   ? null
-                  : [
-                      typeLabel(upcoming.salaryType),
-                      'profile.salary.applied_from'.tr(args: {'date': formatDate(upcoming.effectiveFrom)}),
-                    ].join(' · '),
+                  : 'profile.salary.applied_from'.tr(args: {'date': formatDate(upcoming.effectiveFrom)}),
               empty: loading ? 'profile.salary.loading'.tr() : 'profile.salary.upcoming_empty'.tr(),
             ),
             const SizedBox(height: 16),
@@ -239,11 +228,6 @@ class _HistoryRow extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            ProfileSalaryTabContent.typeLabel(entry.salaryType),
-            style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
           ),
           if (reason != null) ...[
             const SizedBox(height: 4),
