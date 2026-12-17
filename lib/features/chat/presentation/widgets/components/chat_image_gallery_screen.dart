@@ -99,6 +99,9 @@ class _ChatImageGalleryScreenState extends State<ChatImageGalleryScreen> {
   final Set<String> _retried = {};
   bool _downloading = false;
 
+  /// Ảnh đang được phóng to: lúc này vuốt ngang phải KÉO ẢNH chứ không chuyển trang (PageView giành cử chỉ nếu không khoá).
+  bool _zoomed = false;
+
   ChatImageGallerySource get _source => widget.source;
   List<ChatGalleryImage> get _items => _source.items;
 
@@ -143,8 +146,14 @@ class _ChatImageGalleryScreenState extends State<ChatImageGalleryScreen> {
     setState(() {
       _index = index;
       _currentId = items[index].attachment.id;
+      _zoomed = false;
     });
     _afterMove();
+  }
+
+  void _onZoomChanged(bool zoomed) {
+    if (!mounted || zoomed == _zoomed) return;
+    setState(() => _zoomed = zoomed);
   }
 
   /// Xin URL của ảnh đang xem và 2 ảnh mỗi phía (nạp sẵn cho chuyển mượt), nạp thêm ảnh khi gần đầu/cuối danh sách.
@@ -248,8 +257,9 @@ class _ChatImageGalleryScreenState extends State<ChatImageGalleryScreen> {
     final ownsMessage = widget.actionsMessageId == null || current.messageId == widget.actionsMessageId;
     final hasPrevious = _index > 0;
     final hasNext = _index < _items.length - 1;
-    final showPrevious = hasPrevious || (!widget.fixedOrder && _source.hasOlder);
-    final showNext = hasNext || (!widget.fixedOrder && _source.hasNewer);
+    // Đang phóng to thì ẩn mũi tên cho ảnh rộng chỗ kéo.
+    final showPrevious = !_zoomed && (hasPrevious || (!widget.fixedOrder && _source.hasOlder));
+    final showNext = !_zoomed && (hasNext || (!widget.fixedOrder && _source.hasNewer));
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
@@ -362,6 +372,7 @@ class _ChatImageGalleryScreenState extends State<ChatImageGalleryScreen> {
             children: [
               PageView.builder(
                 controller: _page,
+                physics: _zoomed ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(),
                 itemCount: _items.length,
                 onPageChanged: _onPageChanged,
                 itemBuilder: (_, index) {
@@ -370,17 +381,11 @@ class _ChatImageGalleryScreenState extends State<ChatImageGalleryScreen> {
                   if (url == null || url.isEmpty) {
                     return const Center(child: CircularProgressIndicator(color: Colors.white));
                   }
-                  return InteractiveViewer(
+                  return GalleryZoomableImage(
                     key: ValueKey('gallery-${att.id}'),
-                    minScale: 0.8,
-                    maxScale: 4.0,
-                    child: Center(
-                      child: Image.network(
-                        url,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => _BrokenImage(canRetry: !_retried.contains(att.id), onRetry: () => _retry(att)),
-                      ),
-                    ),
+                    url: url,
+                    onZoomChanged: index == _index ? _onZoomChanged : null,
+                    errorBuilder: (_, _, _) => _BrokenImage(canRetry: !_retried.contains(att.id), onRetry: () => _retry(att)),
                   );
                 },
               ),
@@ -515,6 +520,121 @@ class GalleryAction extends StatelessWidget {
             const SizedBox(height: 2),
             Text(label, style: TextStyle(color: onTap == null ? Colors.white38 : Colors.white, fontSize: 12)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Hệ số phóng tối đa của ảnh trong trình xem.
+const double kGalleryMaxZoom = 5.0;
+
+/// Hệ số phóng khi bấm đúp để phóng.
+const double kGalleryDoubleTapZoom = 2.5;
+
+/// Coi là "đang phóng to" khi hệ số vượt ngưỡng này (tránh nhấp nháy do sai số khi thu về 1x).
+const double kGalleryZoomedThreshold = 1.02;
+
+/// Ma trận phóng [scale] lần quanh điểm [focal] (toạ độ trong khung xem): giữ điểm đó đứng yên. Chỉ gồm phóng + tịnh tiến.
+Matrix4 galleryZoomMatrix(double scale, Offset focal) {
+  final tx = -focal.dx * (scale - 1);
+  final ty = -focal.dy * (scale - 1);
+  return Matrix4(scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0, tx, ty, 0, 1);
+}
+
+/// Hệ số phóng hiện tại của một ma trận (phóng đều).
+double galleryScaleOf(Matrix4 m) => m.getMaxScaleOnAxis();
+
+/// Một ảnh trong trình xem: chụm hai ngón để phóng, KÉO để xem phần khác khi đã phóng, bấm đúp để phóng/thu. Báo [onZoomChanged] để màn cha
+/// khoá vuốt chuyển trang khi đang phóng (nếu không, kéo ngang sẽ chuyển sang ảnh khác thay vì kéo ảnh).
+class GalleryZoomableImage extends StatefulWidget {
+  const GalleryZoomableImage({super.key, required this.url, required this.errorBuilder, this.onZoomChanged});
+
+  final String url;
+  final ImageErrorWidgetBuilder errorBuilder;
+  final ValueChanged<bool>? onZoomChanged;
+
+  @override
+  State<GalleryZoomableImage> createState() => _GalleryZoomableImageState();
+}
+
+class _GalleryZoomableImageState extends State<GalleryZoomableImage> with SingleTickerProviderStateMixin {
+  final TransformationController _controller = TransformationController();
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 200));
+  Offset _tapAt = Offset.zero;
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onTransform);
+    _anim.addListener(_tick);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onTransform);
+    _anim.removeListener(_tick);
+    _anim.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onTransform() {
+    final zoomed = galleryScaleOf(_controller.value) > kGalleryZoomedThreshold;
+    if (zoomed == _zoomed) return;
+    _zoomed = zoomed;
+    // Gọi sau khung hình hiện tại: listener có thể chạy giữa lúc dựng.
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onZoomChanged?.call(zoomed));
+  }
+
+  // Đích và điểm xuất phát của lần chạy hiệu ứng hiện tại (một bộ nghe duy nhất, không chồng bộ nghe khi bấm đúp liên tiếp).
+  double _fromScale = 1, _toScale = 1, _fromTx = 0, _toTx = 0, _fromTy = 0, _toTy = 0;
+
+  void _tick() {
+    final t = Curves.easeOut.transform(_anim.value);
+    final scale = _fromScale + (_toScale - _fromScale) * t;
+    _controller.value = Matrix4(
+      scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1, 0,
+      _fromTx + (_toTx - _fromTx) * t, _fromTy + (_toTy - _fromTy) * t, 0, 1,
+    );
+  }
+
+  void _animateTo(Matrix4 target) {
+    final from = _controller.value;
+    _fromScale = galleryScaleOf(from);
+    _toScale = galleryScaleOf(target);
+    _fromTx = from.entry(0, 3);
+    _fromTy = from.entry(1, 3);
+    _toTx = target.entry(0, 3);
+    _toTy = target.entry(1, 3);
+    _anim
+      ..stop()
+      ..reset()
+      ..forward();
+  }
+
+  void _onDoubleTap() {
+    if (_zoomed) {
+      _animateTo(Matrix4.identity());
+    } else {
+      _animateTo(galleryZoomMatrix(kGalleryDoubleTapZoom, _tapAt));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onDoubleTapDown: (d) => _tapAt = d.localPosition,
+      onDoubleTap: _onDoubleTap,
+      child: InteractiveViewer(
+        transformationController: _controller,
+        minScale: 1.0,
+        maxScale: kGalleryMaxZoom,
+        child: SizedBox.expand(
+          child: Image.network(widget.url, fit: BoxFit.contain, errorBuilder: widget.errorBuilder),
         ),
       ),
     );

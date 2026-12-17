@@ -44,6 +44,15 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   group('hàm thuần của thư viện ảnh', () {
+    test('ma trận phóng giữ nguyên điểm chạm; hệ số đọc lại đúng', () {
+      final m = galleryZoomMatrix(2.5, const Offset(100, 40));
+      expect(galleryScaleOf(m), closeTo(2.5, 1e-9));
+      final p = MatrixUtils.transformPoint(m, const Offset(100, 40));
+      expect(p.dx, closeTo(100, 1e-9));
+      expect(p.dy, closeTo(40, 1e-9));
+      expect(galleryScaleOf(Matrix4.identity()), 1.0);
+    });
+
     test('thứ tự thời gian: giờ gửi, mã tin, chỉ số tệp; gộp bỏ trùng', () {
       final a = _img(_m2, 1, 'a2', _t2), b = _img(_m2, 0, 'a1', _t2), c = _img(_m1, 0, 'a0', _t1);
       expect(([a, b, c]..sort(chatGalleryCompare)).map((i) => i.attachment.id), ['a0', 'a1', 'a2']);
@@ -202,6 +211,37 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await _settle(tester);
       expect(position(tester), startsWith('1 / 3'));
+    });
+
+    testWidgets('đang phóng to thì kéo ngang KHÔNG chuyển ảnh (kéo ảnh); bấm đúp thu về thì vuốt chuyển ảnh lại được', (tester) async {
+      await open(tester, three(), 'b');
+      expect(position(tester), startsWith('2 / 3'));
+      final area = find.byType(GalleryZoomableImage);
+      expect(area, findsOneWidget);
+      // Bấm đúp: phóng to.
+      await tester.tap(area);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(area);
+      await tester.pump(const Duration(milliseconds: 50)); // khung đầu: hiệu ứng bắt đầu
+      await tester.pump(const Duration(milliseconds: 400)); // chạy hết hiệu ứng
+      await tester.pump(); // khung kế tiếp: màn cha dựng lại sau khi nhận báo đang phóng
+      expect(tester.widget<PageView>(find.byType(PageView)).physics, isA<NeverScrollableScrollPhysics>());
+      expect(find.byKey(const Key('galleryNext')), findsNothing, reason: 'đang phóng to thì ẩn mũi tên');
+      // Kéo ngang khi đã phóng: vẫn ở ảnh 2.
+      await tester.drag(area, const Offset(-300, 0));
+      await _settle(tester);
+      expect(position(tester), startsWith('2 / 3'));
+      // Bấm đúp lần nữa: thu về, vuốt chuyển ảnh được.
+      await tester.tap(area);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(area);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(tester.widget<PageView>(find.byType(PageView)).physics, isA<PageScrollPhysics>());
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await _settle(tester);
+      expect(position(tester), startsWith('3 / 3'));
     });
 
     testWidgets('chạm đầu danh sách thì nạp ảnh cũ, giữ nguyên ảnh đang xem và hiện "+" khi còn nữa', (tester) async {
