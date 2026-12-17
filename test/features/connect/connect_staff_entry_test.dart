@@ -170,11 +170,16 @@ void main() {
       expect(find.byType(ConnectSettingsScreen), findsNothing);
     });
 
-    testWidgets('bánh răng hộp thư chỉ hiện với quản trị', (tester) async {
+    testWidgets('mục Cài đặt (menu ⋮ của hộp thư) chỉ hiện với quản trị', (tester) async {
       await pumpInbox(tester, ConnectStaffView.inbox, configure: true);
+      await tester.tap(find.byKey(const Key('inboxMore')));
+      await settle(tester);
       expect(find.byKey(const Key('inboxSettings')), findsOneWidget);
       await pumpInbox(tester, ConnectStaffView.inbox, configure: false);
+      await tester.tap(find.byKey(const Key('inboxMore')));
+      await settle(tester);
       expect(find.byKey(const Key('inboxSettings')), findsNothing);
+      expect(find.byKey(const Key('inboxCustomers')), findsOneWidget, reason: 'danh bạ khách vẫn có');
     });
 
     testWidgets('invite: thiếu quyền mời khách thì ở lại hộp thư', (tester) async {

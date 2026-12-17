@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/connect_models.dart';
+import '../call/connect_call_log.dart';
 import 'connect_push_registrar.dart';
 import 'connect_services.dart';
 
@@ -16,6 +17,7 @@ class ConnectSessionHooks {
     } catch (e) {
       debugPrint('[Connect] unregister push failed: $e');
     }
+    await ConnectCallLog.instance.clear();
     for (final session in wallet) {
       try {
         await services.auth.leaveWorkspace(session);

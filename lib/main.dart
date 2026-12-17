@@ -30,6 +30,9 @@ import 'core/app_update/app_update_widgets.dart';
 import 'features/call/domain/call_controller.dart';
 import 'app_root.dart';
 import 'features/connect/domain/connect_links.dart';
+import 'features/connect/call/connect_call_binding.dart';
+import 'features/connect/call/connect_call_buttons.dart';
+import 'features/connect/presentation/shell/customer_shell.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = NotificationRouter.navigatorKey;
 
@@ -66,6 +69,9 @@ Future<void> main() async {
   ChatThreadScreen.headerActionsHook = callHeaderActions;
   // Thẻ cuộc gọi trong khung chat và dòng xem trước ở danh sách hội thoại.
   installCallChatHooks();
+  // Gọi thoại/video giữa KHÁCH và nhân viên (SVN Connect): phiên cuộc gọi của khách và nút gọi ở khung chat khách.
+  CallService.customerBindingFactory = ConnectCallBinding.forActive;
+  CustomerShell.callActions = customerCallActions;
   // Cầu nối Apple Watch cục bộ (chỉ hoạt động ở bản Debug).
   DevWatchBridge.instance.init();
   // Báo / bắt buộc cập nhật: kiểm ngay khi mở app và mỗi lần quay lại từ nền, cả khi chưa đăng nhập.
@@ -123,7 +129,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
     final uriStr = routeInformation.uri.toString();
     final webPath = DeepLinkService.normalizeToWebPath(uriStr);
-    final isConnectLink = ConnectLink.tryParse(uriStr) != null;
+    final isConnectLink = ConnectLink.tryParse(uriStr) != null || ConnectLink.tryParsePath(uriStr) != null;
     if ((webPath != null || isConnectLink) && mounted) {
       final loggedIn = context.read<AuthProvider>().isLoggedIn;
       DeepLinkService.instance.handleIncomingLink(uriStr, isLoggedIn: loggedIn);
@@ -186,6 +192,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           title: 'SVN ERP',
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(font: personal.font),
+          // Mở nguội bằng link (App Links / Universal Links): chỉ MỘT màn gốc; link được xử lý ở initState (không xếp chồng
+          // màn gốc theo từng đoạn đường dẫn như mặc định của Navigator).
+          onGenerateInitialRoutes: (_) => [MaterialPageRoute<void>(builder: (_) => rootScreenFor(authProvider))],
           onGenerateRoute: (settings) {
             final name = settings.name ?? '';
             if (name.isNotEmpty && name != '/') {

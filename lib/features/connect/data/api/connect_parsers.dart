@@ -59,6 +59,7 @@ ConnectMessage parseMessage(Object? raw) {
         : ConnectLocation(lat: (loc['lat'] as num).toDouble(), lng: (loc['lng'] as num).toDouble(), label: str(loc['label']), accuracy: loc['accuracy'] is num ? (loc['accuracy'] as num).toDouble() : null),
     isEdited: j['isEdited'] == true,
     isDeleted: j['isDeleted'] == true,
+    call: j['kind'] == 'call' && j['call'] is Map ? asMap(j['call']) : null,
   );
 }
 
@@ -78,6 +79,7 @@ List<ConnectParticipant> parsePeople(Object? people, {Object? members}) {
           displayName: str(asMap(p)['displayName']) ?? 'Người dùng',
           isStaff: asMap(p)['type'] == 'staff',
           role: roles[str(asMap(p)['id'])!] ?? ConnectRole.member,
+          online: asMap(p)['online'] == true || asMap(p)['isOnline'] == true,
         ),
   ];
 }
@@ -100,7 +102,7 @@ ConnectConversation parseConversation(Object? raw, {required String selfId}) {
     kind: kind,
     title: title,
     participants: [
-      for (final p in people) ConnectParticipant(id: p.id, displayName: p.displayName, isStaff: p.isStaff, role: p.id == selfId ? myRole : p.role),
+      for (final p in people) ConnectParticipant(id: p.id, displayName: p.displayName, isStaff: p.isStaff, role: p.id == selfId ? myRole : p.role, online: p.online),
     ],
     lastMessage: lm == null
         ? null

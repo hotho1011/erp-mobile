@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../auth/presentation/providers/auth_provider.dart';
+import '../call/connect_call_log.dart';
 import '../domain/connect_models.dart';
 import '../domain/connect_repositories.dart';
 import 'connect_services.dart';
@@ -53,5 +54,6 @@ class ConnectWorkspaceActions {
       await _repo.leaveWorkspace(session);
     } catch (_) {}
     await auth.removeWalletSession(session.tenantCode);
+    await ConnectCallLog.instance.clear(tenantCode: session.tenantCode);
   }
 }

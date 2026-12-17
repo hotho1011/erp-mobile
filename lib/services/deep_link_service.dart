@@ -33,7 +33,8 @@ class DeepLinkService {
   /// Trả về `null` nếu chỉ là root `/` hoặc link không hợp lệ.
   static String? normalizeToWebPath(String rawLink) {
     final trimmed = rawLink.trim();
-    if (ConnectLink.tryParse(trimmed) != null) return null; // link kênh khách không phải đường dẫn ERP
+    // Link kênh khách (kể cả dạng chỉ có đường dẫn khi mở nguội bằng App Links) không phải đường dẫn ERP.
+    if (ConnectLink.tryParse(trimmed) != null || ConnectLink.tryParsePath(trimmed) != null) return null;
     if (trimmed.isEmpty || trimmed == '/') return null;
 
     // 1. Đường dẫn tương đối đã sẵn `/modules/...`, `/chat/...`, `/calendar...`

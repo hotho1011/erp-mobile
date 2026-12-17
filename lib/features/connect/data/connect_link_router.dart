@@ -10,7 +10,7 @@ class ConnectLinkRouter {
 
   /// Trả `true` nếu [raw] là link kênh khách (đã được xử lý hoặc cố ý bỏ qua), để DeepLinkService không xử lý tiếp như link ERP.
   static bool handleIncomingLink(String raw, {required AuthProvider? auth}) {
-    final link = ConnectLink.tryParse(raw);
+    final link = ConnectLink.tryParse(raw) ?? ConnectLink.tryParsePath(raw);
     if (link == null) return false;
     _route(link, auth);
     return true;

@@ -50,9 +50,9 @@ void main() {
     expect(find.byType(CustomerShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Trò chuyện'), findsWidgets);
-    expect(find.text('Thông báo'), findsWidgets);
-    expect(find.text('Tài khoản'), findsWidgets);
+    expect(find.text('Tin nhắn'), findsWidgets);
+    expect(find.text('Cuộc gọi'), findsWidgets);
+    expect(find.text('Tôi'), findsWidgets);
     expect(rootScreenFor(auth), isA<CustomerShell>());
     await auth.logout();
     expect(rootScreenFor(auth), isA<LoginChoiceScreen>());
@@ -67,11 +67,11 @@ void main() {
 
     await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
     await settle(tester);
-    await tester.tap(find.text('Thông báo').last);
+    await tester.tap(find.text('Cuộc gọi').last);
     await settle(tester);
-    await tester.tap(find.text('Tài khoản').last);
+    await tester.tap(find.text('Tôi').last);
     await settle(tester);
-    await tester.tap(find.text('Trò chuyện').last);
+    await tester.tap(find.text('Tin nhắn').last);
     await settle(tester);
 
     expect(http.requests, isEmpty, reason: 'phiên khách không được mở kết nối tới ERP: ${http.requests}');
@@ -171,7 +171,7 @@ void main() {
     expect(prefs.getString('saved_login_email'), 'a@demo.vn');
   });
 
-  testWidgets('(multi) nhiều doanh nghiệp: danh sách có tên + số tin chưa đọc; chuyển doanh nghiệp KHÔNG lẫn dữ liệu', (tester) async {
+  testWidgets('(multi) nhiều doanh nghiệp chung MỘT danh sách tin nhắn (tên doanh nghiệp, số chưa đọc); mở chat mỗi doanh nghiệp KHÔNG lẫn dữ liệu', (tester) async {
     final backend = await setUpConnectEnv();
     await setScreen(tester, width: 360, height: 900);
     final auth = TestAuth();
@@ -180,25 +180,29 @@ void main() {
 
     await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
     await settle(tester);
-    // Hai doanh nghiệp, chưa mở cái nào: màn danh sách.
-    expect(find.text('Công ty Demo'), findsOneWidget);
+    // Không phải chọn doanh nghiệp: mọi hội thoại nằm chung danh sách.
+    expect(find.byKey(const Key('customerThreads')), findsOneWidget);
+    expect(find.text('Công ty Demo'), findsOneWidget, reason: 'chat 1-1 hiện tên doanh nghiệp');
     expect(find.text('ABC Logistics'), findsOneWidget);
+    expect(find.text('Nhóm dự án ABC'), findsOneWidget, reason: 'nhóm hiện tên nhóm');
     expect(find.text('2'), findsWidgets, reason: 'ABC có 2 tin chưa đọc');
+    expect(find.byKey(const Key('workspaceSwitcher')), findsNothing, reason: 'không còn bộ chuyển doanh nghiệp');
 
-    await tester.tap(find.byKey(const Key('workspace_abc')));
-    await settle(tester);
+    await tester.tap(find.text('ABC Logistics'));
+    await settle(tester, frames: 10);
     expect(auth.customerSession!.tenantCode, 'abc');
-    expect(find.text('Lê Văn Kho'), findsWidgets);
-    expect(find.text('Nhóm dự án ABC'), findsNothing, reason: 'dữ liệu của doanh nghiệp Demo không được hiện ở ABC');
+    expect(find.byType(ChatThreadScreen), findsOneWidget);
+    expect(find.text('Hàng của chị đã về kho ABC.'), findsWidgets);
+    expect(find.text('Chào anh, em cần báo giá lô hàng mới.'), findsNothing, reason: 'tin của Demo không lẫn sang ABC');
+    Navigator.of(tester.element(find.byType(ChatThreadScreen))).pop();
+    await settle(tester);
 
-    // Chuyển sang Demo từ thanh trên.
-    await tester.tap(find.byKey(const Key('workspaceSwitcher')));
-    await settle(tester);
-    await tester.tap(find.byKey(const Key('workspace_demo')));
-    await settle(tester);
+    await tester.tap(find.text('Công ty Demo'));
+    await settle(tester, frames: 10);
     expect(auth.customerSession!.tenantCode, 'demo');
-    expect(find.text('Nhóm dự án ABC'), findsWidgets);
-    expect(find.text('Lê Văn Kho'), findsNothing, reason: 'dữ liệu ABC không được lẫn sang Demo');
+    expect(find.text('Chào anh, em cần báo giá lô hàng mới.'), findsWidgets);
+    expect(find.text('Hàng của chị đã về kho ABC.'), findsNothing, reason: 'tin của ABC không lẫn sang Demo');
+    expect(find.textContaining('đang hoạt động'), findsOneWidget, reason: 'đầu khung chat: nhân viên đang hoạt động');
     expect(http.requests, isEmpty);
     expect(backend.calls.any((c) => c.contains('.staff.')), isFalse);
   });

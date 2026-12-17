@@ -118,8 +118,10 @@ class _CallBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Kênh toàn công ty / trao đổi công việc không gọi được (như nút gọi ở đầu khung chat).
-    final callable = conversation.kind == 'direct' || conversation.kind == 'group';
+    // Kênh toàn công ty / trao đổi công việc không gọi được (như nút gọi ở đầu khung chat). Hội thoại SVN Connect: chỉ 1-1.
+    final connect = conversation.kind == 'connect';
+    final callable = conversation.kind == 'direct' || conversation.kind == 'group' || (connect && conversation.memberCount <= 2);
+    final target = connect && !CallService.instance.isCustomer ? '$kConnectCallPrefix${conversation.id}' : conversation.id;
     return ValueListenableBuilder<CallController?>(
       valueListenable: CallService.instance.controller,
       builder: (context, controller, _) {
@@ -130,9 +132,9 @@ class _CallBackButton extends StatelessWidget {
             final enabled = controller.enabled && !controller.busy;
             return _button(enabled
                 ? () => CallService.instance.startCallTo(
-                      conversation.id,
+                      target,
                       media,
-                      callConversationTitle(context, conversation),
+                      connect ? (conversation.title ?? '') : callConversationTitle(context, conversation),
                     )
                 : null);
           },

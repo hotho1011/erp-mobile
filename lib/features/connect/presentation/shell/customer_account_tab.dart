@@ -13,7 +13,10 @@ import 'connect_device_approval.dart';
 /// Tab "Tài khoản" của khách: tên, doanh nghiệp, xác minh số điện thoại (TUỲ CHỌN, ẩn khi OA Zalo chưa cấu hình), kênh nhận thông báo
 /// (app / Zalo, không có email), thiết bị đang đăng nhập (đăng xuất từ xa), duyệt thiết bị mới bằng QR, ngôn ngữ, đăng xuất.
 class CustomerAccountTab extends StatefulWidget {
-  const CustomerAccountTab({super.key});
+  const CustomerAccountTab({super.key, this.businesses});
+
+  /// Mục "Doanh nghiệp đã kết nối" (tab Tôi), đặt ngay dưới thẻ tên.
+  final Widget? businesses;
 
   @override
   State<CustomerAccountTab> createState() => _CustomerAccountTabState();
@@ -94,7 +97,7 @@ class _CustomerAccountTabState extends State<CustomerAccountTab> {
     on ? next.add(ch) : next.remove(ch);
     if (next.isEmpty) return;
     try {
-      final updated = await ConnectServices.instance.auth.setNotificationChannels(session, next);
+      final updated = await _applyAll((s) => ConnectServices.instance.auth.setNotificationChannels(s, next), session);
       if (mounted) setState(() => _profile = updated);
     } catch (_) {
       if (mounted) setState(() => _error = 'connect.inbox.error'.tr());
@@ -106,11 +109,25 @@ class _CustomerAccountTabState extends State<CustomerAccountTab> {
     final p = _profile;
     if (session == null || p == null) return;
     try {
-      final updated = await ConnectServices.instance.auth.setNotificationChannels(session, p.channels, hidePreview: hide);
+      final updated = await _applyAll((s) => ConnectServices.instance.auth.setNotificationChannels(s, p.channels, hidePreview: hide), session);
       if (mounted) setState(() => _profile = updated);
     } catch (_) {
       if (mounted) setState(() => _error = 'connect.inbox.error'.tr());
     }
+  }
+
+  /// Cài đặt thông báo áp cho MỌI doanh nghiệp đã kết nối (khách thấy một danh sách tin nhắn chung, không chỉnh từng nơi).
+  /// Trả kết quả của doanh nghiệp đang mở; doanh nghiệp khác lỗi thì bỏ qua.
+  Future<ConnectProfile> _applyAll(Future<ConnectProfile> Function(CustomerSession s) call, CustomerSession active) async {
+    final wallet = context.read<AuthProvider>().customerWallet;
+    final result = await call(active);
+    for (final s in wallet) {
+      if (s.tenantCode == active.tenantCode) continue;
+      try {
+        await call(s);
+      } catch (_) {}
+    }
+    return result;
   }
 
   Future<void> _revoke(ConnectDevice d) async {
@@ -124,20 +141,24 @@ class _CustomerAccountTabState extends State<CustomerAccountTab> {
     }
   }
 
-  Widget _card(List<Widget> children) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: ConnectStyle.line)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-  );
+  Widget _card(List<Widget> children) {
+    final p = ConnectPalette.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
 
-  static const TextStyle _label = TextStyle(fontWeight: FontWeight.w800, color: ConnectStyle.ink);
+  TextStyle get _label => TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: ConnectPalette.of(context).ink);
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<AuthProvider>().customerSession;
     final i18n = context.watch<AppI18n>();
     final profile = _profile;
+    final pal = ConnectPalette.of(context);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -150,15 +171,14 @@ class _CustomerAccountTabState extends State<CustomerAccountTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(session?.displayName ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ConnectStyle.ink)),
-                    const SizedBox(height: 2),
-                    Text(session?.tenantName ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: ConnectStyle.muted)),
+                    Text(session?.displayName ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: pal.ink)),
                   ],
                 ),
               ),
             ],
           ),
         ]),
+        ?widget.businesses,
         if (_verificationAvailable && profile != null)
           _card([
             Row(children: [Expanded(child: Text('connect.account.phone'.tr(), style: _label)), const ConnectHelpButton('connect.account.phone_hint')]),

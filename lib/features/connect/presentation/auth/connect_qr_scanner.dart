@@ -157,10 +157,94 @@ class _ConnectScanPageState extends State<ConnectScanPage> {
   }
 }
 
+/// Dựng ô camera quét QR nhúng trong màn: [onCode] nhận nội dung quét được; [active] = false thì tạm dừng camera (màn khác đang phủ).
+typedef ConnectCameraBuilder = Widget Function(BuildContext context, {required ValueChanged<String> onCode, required bool active});
+
 /// Điểm cấp bộ quét (thay được khi test). Mặc định quét bằng camera.
 class ConnectScanners {
   ConnectScanners._();
   static ConnectQrScanner scanner = const CameraConnectQrScanner();
+
+  static Widget _defaultCamera(BuildContext context, {required ValueChanged<String> onCode, required bool active}) =>
+      ConnectCameraView(onCode: onCode, active: active);
+
+  static ConnectCameraBuilder cameraBuilder = _defaultCamera;
+}
+
+/// Ô camera nhúng (mobile_scanner). Quyền camera do hệ điều hành hỏi lúc ô này dựng lần đầu (khách vừa chọn "Khách hàng").
+/// Bị từ chối / không có camera: hiện lời ngắn + "Thử lại"; khách vẫn dán link được ở dưới.
+class ConnectCameraView extends StatefulWidget {
+  const ConnectCameraView({super.key, required this.onCode, this.active = true});
+  final ValueChanged<String> onCode;
+  final bool active;
+
+  @override
+  State<ConnectCameraView> createState() => _ConnectCameraViewState();
+}
+
+class _ConnectCameraViewState extends State<ConnectCameraView> {
+  final MobileScannerController _controller = MobileScannerController(formats: const [BarcodeFormat.qrCode], autoStart: true);
+  String? _last;
+  DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void didUpdateWidget(ConnectCameraView old) {
+    super.didUpdateWidget(old);
+    if (old.active == widget.active) return;
+    if (widget.active) {
+      _controller.start().catchError((_) {});
+    } else {
+      _controller.stop().catchError((_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.black,
+      child: MobileScanner(
+        controller: _controller,
+        onDetect: (capture) {
+          if (!widget.active) return;
+          for (final b in capture.barcodes) {
+            final v = b.rawValue;
+            if (v == null || v.isEmpty) continue;
+            // Cùng một mã liên tục trong 2 giây: chỉ báo một lần.
+            final now = DateTime.now();
+            if (v == _last && now.difference(_lastAt) < const Duration(seconds: 2)) return;
+            _last = v;
+            _lastAt = now;
+            widget.onCode(v);
+            return;
+          }
+        },
+        errorBuilder: (context, error) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 36),
+                const SizedBox(height: 8),
+                Text('connect.scan.no_camera'.tr(), key: const Key('scanNoCamera'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(48, 48)),
+                  onPressed: () => _controller.start().catchError((_) {}),
+                  child: Text('connect.common.retry'.tr()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Chuẩn hoá nội dung quét/dán thành [ConnectLink]: nhận link đầy đủ, hoặc cặp `mã-dn/mã-mời` gõ tay.

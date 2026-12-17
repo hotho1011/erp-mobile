@@ -11,6 +11,9 @@ const String kCallStateEvent = 'call.state';
 
 /// Tên sự kiện client → máy chủ, mỗi sự kiện có ack trả [CallAck].
 const String kCallInviteEvent = 'call.invite';
+
+/// Tiền tố mã hội thoại khi NHÂN VIÊN gọi KHÁCH (hội thoại SVN Connect, không phải chat nội bộ): `connect:<id hội thoại Connect>`.
+const String kConnectCallPrefix = 'connect:';
 const String kCallAcceptEvent = 'call.accept';
 const String kCallDeclineEvent = 'call.decline';
 const String kCallEndEvent = 'call.end';
@@ -83,7 +86,13 @@ class CallState {
     this.meetingId,
     this.meetingCode,
     this.meetingTitle,
+    this.connect,
   });
+
+  /// Cuộc gọi giữa KHÁCH và NHÂN VIÊN (SVN Connect, khối `connect` của máy chủ); `null` với cuộc gọi nội bộ.
+  final CallConnectInfo? connect;
+
+  bool get isConnect => connect != null;
 
   final String callId;
   final String conversationId;
@@ -131,9 +140,12 @@ class CallState {
     final list = json['participants'];
     final rawMeeting = json['meeting'];
     final meeting = rawMeeting is Map ? Map<String, dynamic>.from(rawMeeting) : null;
+    final connect = CallConnectInfo.tryParse(json['connect']);
     return CallState(
       callId: callId,
-      conversationId: json['conversationId']?.toString() ?? '',
+      // Cuộc gọi khách không có `conversationId` cấp ngoài (đó là hội thoại chat nội bộ): dùng hội thoại Connect.
+      conversationId: _nonEmpty(json['conversationId']) ?? connect?.conversationId ?? '',
+      connect: connect,
       media: CallMedia.parse(json['media']),
       initiatorId: json['initiatorId']?.toString() ?? '',
       hostId: json['hostId']?.toString() ?? json['initiatorId']?.toString() ?? '',
@@ -151,6 +163,49 @@ class CallState {
       meetingId: _nonEmpty(meeting?['id']) ?? _nonEmpty(json['meetingId']),
       meetingCode: _nonEmpty(meeting?['code']) ?? _nonEmpty(json['meetingCode']),
       meetingTitle: _nonEmpty(meeting?['title']) ?? _nonEmpty(json['meetingTitle']),
+    );
+  }
+}
+
+/// Khối `connect` của trạng thái cuộc gọi khách ↔ nhân viên (hợp đồng `connect-goi-hop-dong.md` mục 2).
+class CallConnectInfo {
+  const CallConnectInfo({
+    required this.conversationId,
+    required this.customerId,
+    this.customerName = '',
+    this.staffName = '',
+    this.callerType = 'staff',
+    this.tenantCode = '',
+    this.businessName = '',
+  });
+
+  final String conversationId;
+  final String customerId;
+  final String customerName;
+
+  /// Nhân viên đang/đã ở trong cuộc (người gọi, hoặc người nhận cuộc khách gọi); rỗng khi chưa ai nhận.
+  final String staffName;
+
+  /// `staff` (nhân viên gọi khách) hoặc `customer` (khách gọi).
+  final String callerType;
+  final String tenantCode;
+  final String businessName;
+
+  bool get customerCalled => callerType == 'customer';
+
+  static CallConnectInfo? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final conv = _nonEmpty(raw['conversationId']);
+    final customer = _nonEmpty(raw['customerId']);
+    if (conv == null || customer == null) return null;
+    return CallConnectInfo(
+      conversationId: conv,
+      customerId: customer,
+      customerName: _nonEmpty(raw['customerName']) ?? '',
+      staffName: _nonEmpty(raw['staffName']) ?? '',
+      callerType: raw['callerType']?.toString() == 'customer' ? 'customer' : 'staff',
+      tenantCode: (_nonEmpty(raw['tenantCode']) ?? '').toLowerCase(),
+      businessName: _nonEmpty(raw['businessName']) ?? '',
     );
   }
 }

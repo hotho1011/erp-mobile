@@ -24,6 +24,25 @@ class ConnectServices {
   MockConnectBackend? mockBackend;
   bool _ready = false;
 
+  /// Chat phía khách GẮN CỐ ĐỊNH một doanh nghiệp trong ví (danh sách tin nhắn gộp mọi doanh nghiệp, mở chat của doanh nghiệp bất kỳ
+  /// mà không phải đổi doanh nghiệp đang mở). Mỗi doanh nghiệp một thẻ, một socket riêng.
+  final Map<String, ConnectChatRepository> _customerChats = {};
+  ConnectChatRepository Function(String tenantCode)? _customerChatFactory;
+
+  final Map<String, ConnectApiClient> _customerClients = {};
+
+  /// Máy khách HTTP gắn cố định thẻ của doanh nghiệp [tenantCode] trong ví (cuộc gọi của khách). Chỉ có ở chế độ API thật.
+  ConnectApiClient customerClientFor(String tenantCode) {
+    final code = tenantCode.toLowerCase();
+    return _customerClients[code] ??= ConnectApiClient(access: _AuthSessionAccess(tenantCode: code));
+  }
+
+  ConnectChatRepository customerChatFor(String tenantCode) {
+    ensureReady();
+    final code = tenantCode.toLowerCase();
+    return _customerChats[code] ??= _customerChatFactory!(code);
+  }
+
   /// Token cấp cho [ConnectApiClient]: thẻ doanh nghiệp đang mở (API chat). API ví/đăng nhập truyền thẻ tường minh.
   String? Function() customerTokenProvider = () =>
       AuthProvider.instance?.customerSession?.accessToken;
@@ -49,6 +68,8 @@ class ConnectServices {
     push = MockConnectPushRepository(b);
     invite = MockConnectInviteRepository(b);
     directory = MockConnectDirectoryRepository(b);
+    _customerChats.clear();
+    _customerChatFactory = (code) => MockConnectChatRepository(b, side: MockConnectSide.customer, tenantCode: code);
     _ready = true;
   }
 
@@ -62,10 +83,17 @@ class ConnectServices {
     customerChat = ApiConnectChatRepository(CustomerChatTransport(client, realtime: realtime));
     staffChat = ApiConnectChatRepository(StaffChatTransport(staff, selfIdProvider: selfId));
     inbox = ApiConnectInboxRepository(staff, selfIdProvider: selfId);
-    push = ApiConnectPushRepository(client);
+    push = ApiConnectPushRepository(client, wallet: () => AuthProvider.instance?.customerWallet ?? const []);
     invite = ApiConnectInviteRepository(staff);
     directory = ApiConnectDirectoryRepository(staff);
     mockBackend = null;
+    _customerChats.clear();
+    _customerChatFactory = (code) {
+      final c = customerClientFor(code);
+      final pinned = c.access;
+      final rt = ConnectRealtime(tokenProvider: () => pinned.active?.accessToken, tenantProvider: () => code);
+      return ApiConnectChatRepository(CustomerChatTransport(c, realtime: rt));
+    };
     _ready = true;
   }
 }
@@ -73,8 +101,20 @@ class ConnectServices {
 /// Nối [ConnectApiClient] với ví phiên trong `AuthProvider`: thẻ đang mở, và làm mới thẻ hết hạn (thành công thì lưu thẻ mới,
 /// thất bại thì bỏ thẻ khỏi ví; hết thẻ thì coi như phiên khách kết thúc).
 class _AuthSessionAccess implements ConnectSessionAccess {
+  _AuthSessionAccess({this.tenantCode});
+
+  /// Gắn cố định một doanh nghiệp trong ví; null = doanh nghiệp đang mở.
+  final String? tenantCode;
+
   @override
-  CustomerSession? get active => AuthProvider.instance?.customerSession;
+  CustomerSession? get active {
+    final auth = AuthProvider.instance;
+    if (tenantCode == null) return auth?.customerSession;
+    for (final s in auth?.customerWallet ?? const <CustomerSession>[]) {
+      if (s.tenantCode == tenantCode) return s;
+    }
+    return null;
+  }
 
   @override
   Future<CustomerSession?> refresh(CustomerSession expired) async {

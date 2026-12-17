@@ -24,8 +24,12 @@ class ConnectTenant {
 
 /// Xem trước lời mời (mở link mời): doanh nghiệp + tên nhân viên đã nhập sẵn (điền sẵn cho khách).
 class ConnectInvitePreview {
-  const ConnectInvitePreview({required this.tenant, this.inviteeName, this.phone, this.captchaRequired = false});
+  const ConnectInvitePreview({required this.tenant, this.inviteeName, this.phone, this.captchaRequired = false, this.inviterName, this.inviterTitle});
   final ConnectTenant tenant;
+
+  /// Nhân viên tạo lời mời và đơn vị/chức danh (máy chủ trả thì hiện "Hồ Thọ · Phòng Kinh doanh"; không có thì ẩn dòng này).
+  final String? inviterName;
+  final String? inviterTitle;
 
   /// Máy chủ yêu cầu Turnstile (Super admin bật): app không giải được, nên mở link bằng trình duyệt.
   final bool captchaRequired;
@@ -292,7 +296,10 @@ enum ConnectConversationKind { direct, group }
 enum ConnectRole { owner, deputy, member }
 
 class ConnectParticipant {
-  const ConnectParticipant({required this.id, required this.displayName, this.isStaff = false, this.role = ConnectRole.member});
+  const ConnectParticipant({required this.id, required this.displayName, this.isStaff = false, this.role = ConnectRole.member, this.online = false});
+
+  /// Đang hoạt động (máy chủ gửi `online`; chỉ dùng hiện chấm xanh / "đang hoạt động" của nhân viên ở phía khách).
+  final bool online;
 
   final String id;
 
@@ -353,7 +360,11 @@ class ConnectMessage {
     this.location,
     this.isEdited = false,
     this.isDeleted = false,
+    this.call,
   });
+
+  /// Thẻ cuộc gọi (tin `kind: call` máy chủ ghi khi cuộc gọi khách ↔ nhân viên kết thúc): `callId`, `media`, `durationSeconds`...
+  final Map<String, dynamic>? call;
 
   final String id;
   final String conversationId;
@@ -398,6 +409,7 @@ class ConnectMessage {
     location: location,
     isEdited: isEdited ?? this.isEdited,
     isDeleted: isDeleted ?? this.isDeleted,
+    call: call,
   );
 }
 
@@ -636,9 +648,12 @@ class ConnectStaffMember {
 
 /// Bộ lọc danh sách Customer Inbox.
 class ConnectInboxFilter {
-  const ConnectInboxFilter({this.status, this.onlyMine = false, this.label, this.query = ''});
+  const ConnectInboxFilter({this.status, this.onlyMine = false, this.onlyUnassigned = false, this.label, this.query = ''});
   final ConnectInboxStatus? status;
   final bool onlyMine;
+
+  /// "Chờ nhận": hội thoại chưa có người phụ trách (máy chủ `assignee=unassigned`).
+  final bool onlyUnassigned;
   final String? label;
   final String query;
 }

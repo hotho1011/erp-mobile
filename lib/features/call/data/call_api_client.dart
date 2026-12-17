@@ -45,8 +45,34 @@ class CallApiClient implements CallApi {
   }
 
   @override
-  Future<CallAck> invite(String conversationId, CallMedia media) =>
-      _send(kCallInviteEvent, {'conversationId': conversationId, 'media': media.wire});
+  Future<CallAck> invite(String conversationId, CallMedia media) {
+    if (conversationId.startsWith(kConnectCallPrefix)) return _inviteConnect(conversationId.substring(kConnectCallPrefix.length), media);
+    return _send(kCallInviteEvent, {'conversationId': conversationId, 'media': media.wire});
+  }
+
+  /// Thẻ vào phòng trả kèm khi gọi khách (`{ok, call, token}`): dùng ngay ở [token] thay vì xin lại.
+  static final Map<String, CallTokenResponse> _inviteTokens = {};
+
+  /// NHÂN VIÊN gọi KHÁCH (SVN Connect): REST `POST /calls/connect {conversationId, media}` -> `{ok, call, token}` | lỗi nghiệp vụ.
+  Future<CallAck> _inviteConnect(String conversationId, CallMedia media) async {
+    try {
+      final res = await _dio.post(
+        '$root/connect',
+        data: {'conversationId': conversationId, 'media': media.wire},
+        options: Options(sendTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 10)),
+      );
+      return connectInviteAckOf(res.data, _inviteTokens);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (e.response?.statusCode == 404 && (body is! Map || body['ok'] == null)) {
+        return const CallAck.fail('not_supported', 'Máy chủ chưa hỗ trợ gọi khách hàng.');
+      }
+      return connectInviteAckOf(body, _inviteTokens);
+    } catch (e) {
+      debugPrint('[Call] connect invite failed: $e');
+      return CallAck.offline;
+    }
+  }
 
   @override
   Future<CallAck> accept(String callId) => _send(kCallAcceptEvent, {'callId': callId});
@@ -204,6 +230,8 @@ class CallApiClient implements CallApi {
 
   @override
   Future<CallTokenResponse> token(String callId) async {
+    final ready = _inviteTokens.remove(callId);
+    if (ready != null) return ready;
     try {
       final res = await _dio.post('$root/${Uri.encodeComponent(callId)}/token');
       final data = res.data;
@@ -246,4 +274,15 @@ class CallApiClient implements CallApi {
     }
     return const [];
   }
+}
+
+/// Đọc phản hồi "gọi" có kèm thẻ (`{ok:true, call, token}` | `{ok:false, error, message}`), cất thẻ vào [tokens] theo `callId`.
+/// Dùng chung cho nhân viên gọi khách và khách gọi doanh nghiệp.
+CallAck connectInviteAckOf(Object? body, Map<String, CallTokenResponse> tokens) {
+  final ack = CallAck.parse(body);
+  if (ack.ok && body is Map && body['token'] is Map) {
+    final t = CallTokenResponse.fromJson(Map<String, dynamic>.from(body['token'] as Map));
+    if (t.url.isNotEmpty && t.token.isNotEmpty) tokens[ack.call!.callId] = t;
+  }
+  return ack;
 }

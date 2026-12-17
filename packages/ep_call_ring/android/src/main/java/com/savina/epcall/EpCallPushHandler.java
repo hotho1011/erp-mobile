@@ -35,7 +35,7 @@ public final class EpCallPushHandler {
     try {
       if (isApplicationForeground(app)) return Outcome.FOREGROUND_LEFT_TO_FLUTTER;
       long now = System.currentTimeMillis();
-      if (CallPushLogic.TYPE_CANCELLED.equals(CallPushLogic.typeOf(data))) return cancel(app, data, now);
+      if (CallPushLogic.isCancelledType(CallPushLogic.typeOf(data))) return cancel(app, data, now);
       return incoming(app, data, sentAtMs, now);
     } catch (Exception e) {
       Log.w(TAG, "native call push failed", e);

@@ -53,3 +53,4 @@ app.*.map.json
 # Graphify
 graphify-out/
 graph.html
+test/features/connect/screenshots/

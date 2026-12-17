@@ -81,16 +81,17 @@ void main() {
     await tester.pumpWidget(wrapApp(auth: auth, home: const Scaffold(body: ConnectInboxView())));
     await settle(tester);
     expect(find.text('Nguyễn Văn An'), findsWidgets);
-    expect(find.text('Nhóm dự án ABC'), findsOneWidget);
-    expect(find.text('Đang mở'), findsWidgets);
+    expect(find.text('Nhóm dự án ABC'), findsNothing, reason: 'Của tôi: chỉ khách mình phụ trách');
 
-    // Lọc "Chờ xử lý": chỉ còn nhóm.
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Chờ xử lý'));
+    // Chờ nhận: chỉ còn nhóm chưa ai phụ trách.
+    await tester.tap(find.byKey(const Key('scopeWaiting')));
     await settle(tester);
     expect(find.text('Nhóm dự án ABC'), findsOneWidget);
     expect(find.text('Nguyễn Văn An'), findsNothing);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Tất cả'));
+    await tester.ensureVisible(find.byKey(const Key('scopeAll')));
+    await tester.tap(find.byKey(const Key('scopeAll')));
     await settle(tester);
+    expect(find.text('Nhóm dự án ABC'), findsOneWidget);
 
     // Mở hội thoại 1-1 -> bảng thông tin.
     await tester.tap(find.text('Nguyễn Văn An').first);
@@ -131,86 +132,90 @@ void main() {
     expect(chip.onSelected, isNull);
   });
 
-  group('hộp Mời khách (nhân viên)', () {
-    Future<List<String>> pumpSheet(WidgetTester tester) async {
+  group('Mời khách (nhân viên): ngăn trượt Tên -> Tạo lời mời -> màn QR', () {
+    Future<List<String>> pumpHost(WidgetTester tester) async {
       await setScreen(tester, width: 400, height: 1000);
       final shared = <String>[];
       await tester.pumpWidget(wrapApp(
         auth: TestAuth(staff: true, grants: {'connect.invite.manage'}),
-        home: Scaffold(body: ConnectInviteSheet(repository: ConnectServices.instance.invite, share: (text, subject) async => shared.add(text))),
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: TextButton(
+                key: const Key('openInvite'),
+                onPressed: () => showConnectInviteSheet(ctx, repository: ConnectServices.instance.invite, share: (text, subject) async => shared.add(text), tenantName: 'savina'),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
       ));
+      await tester.tap(find.byKey(const Key('openInvite')));
       await settle(tester);
       return shared;
     }
 
-    testWidgets('tên + SĐT -> QR to, sao chép link, chia sẻ, Zalo tự động; không có email', (tester) async {
+    testWidgets('chỉ cần tên (SĐT không bắt buộc) -> QR lớn, "Gửi qua Zalo" soạn sẵn câu mời, "Sao chép link"; không có email', (tester) async {
       var copied = '';
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
         return null;
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-      final shared = await pumpSheet(tester);
+      final shared = await pumpHost(tester);
 
       await tester.tap(find.byKey(const Key('inviteCreate')));
       await settle(tester);
-      expect(find.byKey(const Key('inviteMessage')), findsOneWidget, reason: 'thiếu tên');
+      expect(find.text('Hãy nhập tên khách.'), findsOneWidget, reason: 'thiếu tên');
       expect(find.byKey(const Key('inviteQr')), findsNothing);
 
       await tester.enterText(find.byKey(const Key('inviteName')), 'Chị Lan');
-      await tester.enterText(find.byKey(const Key('invitePhone')), '0987654321');
       await tester.tap(find.byKey(const Key('inviteCreate')));
-      await settle(tester);
+      await settle(tester, frames: 10);
       expect(find.byKey(const Key('inviteQr')), findsOneWidget);
+      expect(find.text('Mời Chị Lan'), findsOneWidget);
+      expect(find.textContaining('Dùng 1 lần'), findsOneWidget);
       final link = tester.widget<SelectableText>(find.byKey(const Key('inviteLink'))).data!;
       expect(link, startsWith('https://connect.svndts.com/demo/moi/'));
 
       await tester.tap(find.byKey(const Key('inviteCopy')));
       await settle(tester);
       expect(copied, link);
+      expect(find.text('Đã sao chép'), findsOneWidget);
       await tester.tap(find.byKey(const Key('inviteShare')));
       await settle(tester);
-      expect(shared.single, allOf(contains(link), contains('apps.apple.com/vn/app/svn-erp/id6833822060'), contains('play.google.com/store/apps/details?id=com.savina.enterprise.platform'), contains('Mời trao đổi với')));
-      expect(find.byKey(const Key('inviteQrCaption')), findsOneWidget);
-      expect(find.text('Khách quét bằng camera điện thoại hoặc Zalo'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('inviteZalo')));
-      await settle(tester);
-      expect(backend.zaloSent.length, 1);
+      expect(shared.single, allOf(contains(link), contains('SAVINA mời bạn trò chuyện'), contains('apps.apple.com/vn/app/svn-erp/id6833822060'), contains('play.google.com/store/apps/details?id=com.savina.enterprise.platform')));
+      expect(find.text('Gửi qua Zalo'), findsOneWidget);
+      expect(find.text('Đưa khách quét bằng camera hoặc Zalo'), findsOneWidget);
       expect(find.textContaining('mail'), findsNothing);
       expect(find.textContaining('Email'), findsNothing);
     });
 
-    testWidgets('Zalo tự động bị KHOÁ khi OA chưa cấu hình hoặc thiếu số điện thoại', (tester) async {
-      backend.zaloAutoAvailable = false;
-      await pumpSheet(tester);
+    testWidgets('có số điện thoại thì lưu kèm lời mời', (tester) async {
+      await pumpHost(tester);
       await tester.enterText(find.byKey(const Key('inviteName')), 'Anh Bình');
       await tester.enterText(find.byKey(const Key('invitePhone')), '0987654321');
       await tester.tap(find.byKey(const Key('inviteCreate')));
-      await settle(tester);
-      expect(tester.widget<OutlinedButton>(find.byKey(const Key('inviteZalo'))).onPressed, isNull);
-      expect(find.byKey(const Key('zaloOff')), findsOneWidget);
-
-      backend.zaloAutoAvailable = true;
-      await pumpSheet(tester);
-      await tester.enterText(find.byKey(const Key('inviteName')), 'Anh Bình');
-      await tester.tap(find.byKey(const Key('inviteCreate')));
-      await settle(tester);
-      expect(tester.widget<OutlinedButton>(find.byKey(const Key('inviteZalo'))).onPressed, isNull, reason: 'không có số điện thoại');
+      await settle(tester, frames: 10);
+      expect(backend.invites.values.last.phone, '0987654321');
+      expect(find.text('Mời Anh Bình'), findsOneWidget);
     });
 
-    testWidgets('QR/link chung của doanh nghiệp: chỉ hiện khi tenant bật', (tester) async {
+    testWidgets('QR chung của doanh nghiệp: chỉ hiện khi tenant bật', (tester) async {
       backend.orgInviteEnabled = false;
-      await pumpSheet(tester);
+      await pumpHost(tester);
       expect(find.byKey(const Key('inviteOrg')), findsNothing);
+      Navigator.of(tester.element(find.byKey(const Key('inviteName')))).pop();
+      await settle(tester);
 
       backend.orgInviteEnabled = true;
-      await pumpSheet(tester);
+      await pumpHost(tester);
       await tester.ensureVisible(find.byKey(const Key('inviteOrg')));
       await tester.tap(find.byKey(const Key('inviteOrg')));
-      await settle(tester);
+      await settle(tester, frames: 10);
       expect(find.byKey(const Key('inviteQr')), findsOneWidget);
+      expect(find.text('QR chung'), findsOneWidget);
       expect(tester.widget<SelectableText>(find.byKey(const Key('inviteLink'))).data, endsWith('/demo/chung/ORG1'));
-      expect(find.byKey(const Key('inviteZalo')), findsNothing, reason: 'link chung không gắn cá nhân');
     });
   });
 }

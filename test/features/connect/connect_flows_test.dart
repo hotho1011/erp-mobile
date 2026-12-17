@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:power_quality_analysis/features/chat/presentation/screens/chat_thread_screen.dart';
 import 'package:power_quality_analysis/features/connect/data/connect_services.dart';
 import 'package:power_quality_analysis/features/connect/domain/connect_models.dart';
 import 'package:power_quality_analysis/features/connect/presentation/auth/connect_qr_scanner.dart';
@@ -12,13 +13,6 @@ import 'package:power_quality_analysis/features/connect/presentation/shell/conne
 import 'package:power_quality_analysis/features/connect/presentation/shell/customer_shell.dart';
 
 import 'connect_test_support.dart';
-
-class _FakeScanner implements ConnectQrScanner {
-  _FakeScanner(this.result);
-  String? result;
-  @override
-  Future<String?> scan(BuildContext context, {required String title, required String hint}) async => result;
-}
 
 void main() {
   connectTestSetUpAll();
@@ -32,12 +26,15 @@ void main() {
     await settle(tester);
 
     expect(find.byKey(const Key('inviteTenantName')), findsOneWidget);
-    expect(find.text('Công ty Demo'), findsOneWidget);
+    expect(find.text('Trò chuyện với Công ty Demo'), findsOneWidget);
+    expect(find.text('Nguyễn Văn An · Phòng Kinh doanh'), findsOneWidget, reason: 'tên nhân viên mời');
     expect(tester.widget<TextField>(find.byKey(const Key('inviteNameField'))).controller!.text, 'Anh Khách');
 
     await tester.tap(find.byKey(const Key('inviteStart')));
-    await settle(tester);
-    expect(find.byType(CustomerShell), findsOneWidget);
+    await settle(tester, frames: 12);
+    expect(find.byType(CustomerShell, skipOffstage: false), findsOneWidget);
+    expect(find.byType(ChatThreadScreen), findsOneWidget, reason: 'Bắt đầu là vào thẳng cuộc trò chuyện');
+    expect(find.text('Nguyễn Văn An'), findsWidgets, reason: 'đầu khung chat là tên nhân viên');
     expect(auth.isCustomerSession, isTrue);
     expect(auth.customerSession!.tenantCode, 'demo');
     expect(backend.calls.where((c) => c.contains('Otp') || c.contains('Login') || c.contains('Verify')), isEmpty, reason: 'không có bước OTP');
@@ -57,6 +54,7 @@ void main() {
       await tester.pumpWidget(wrapApp(auth: a, home: const InviteStartScreen(tenantCode: 'demo', inviteCode: 'ORG1')));
       await settle(tester);
       await tester.enterText(find.byKey(const Key('inviteNameField')), 'Khách $i');
+      await tester.pump();
       await tester.tap(find.byKey(const Key('inviteStart')));
       await settle(tester);
       expect(a.isCustomerSession, isTrue);
@@ -83,18 +81,26 @@ void main() {
     expect(find.byKey(const Key('entryPhone')), findsNothing, reason: 'OA chưa cấu hình thì ẩn');
     expect(find.textContaining('mail'), findsNothing, reason: 'không có kênh email');
 
-    // Link sai.
-    ConnectScanners.scanner = _FakeScanner('xin-chao');
-    await tester.tap(find.byKey(const Key('entryScan')));
+    expect(find.byKey(const Key('fakeCamera')), findsOneWidget, reason: 'camera quét ngay trên màn');
+    expect(tester.widget<FilledButton>(find.byKey(const Key('entryContinue'))).onPressed, isNull, reason: 'chưa có link thì chưa Tiếp tục');
+
+    // Quét được mã không phải link mời.
+    fakeCameraScan!('xin-chao');
     await settle(tester);
     expect(find.byKey(const Key('entryError')), findsOneWidget);
 
-    // Link đúng -> màn bắt đầu của đúng doanh nghiệp.
-    ConnectScanners.scanner = _FakeScanner('https://connect.svndts.com/abc/moi/ABC-1');
-    await tester.tap(find.byKey(const Key('entryScan')));
+    // Dán link sai rồi Tiếp tục.
+    await tester.enterText(find.byKey(const Key('entryLink')), 'https://vi.wikipedia.org');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('entryContinue')));
+    await settle(tester);
+    expect(find.byKey(const Key('entryError')), findsOneWidget);
+
+    // Quét đúng -> màn bắt đầu của đúng doanh nghiệp.
+    fakeCameraScan!('https://connect.svndts.com/abc/moi/ABC-1');
     await settle(tester);
     expect(find.byType(InviteStartScreen), findsOneWidget);
-    expect(find.text('ABC Logistics'), findsOneWidget);
+    expect(find.text('Trò chuyện với ABC Logistics'), findsOneWidget);
     expect(connectLinkFromScan('abc ABC-1')?.inviteCode, 'ABC-1', reason: 'cũng nhận "mã-dn mã-mời" gõ tay');
 
     backend.verificationAvailable = true;
@@ -203,7 +209,7 @@ void main() {
     expect(clipboardReads, 1, reason: 'chỉ đọc khi khách bấm Dán mã');
     expect(find.byType(CustomerShell), findsOneWidget);
     expect(auth.customerWallet.map((s) => s.tenantCode).toSet(), {'demo', 'abc'});
-    expect(auth.customerSession, isNull, reason: 'hai doanh nghiệp: hiện danh sách để chọn');
+    expect(find.byKey(const Key('customerThreads')), findsOneWidget, reason: 'hai doanh nghiệp chung MỘT danh sách tin nhắn');
     expect(backend.calls, contains('auth.confirmLogin'));
   });
 
@@ -215,7 +221,7 @@ void main() {
     await auth.addWalletSession(kTestSession);
     await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
     await settle(tester);
-    await tester.tap(find.text('Tài khoản').last);
+    await tester.tap(find.text('Tôi').last);
     await settle(tester);
     expect(find.byKey(const Key('verifyPhoneButton')), findsNothing);
     expect(find.text('Máy này · thiết bị này'), findsOneWidget);

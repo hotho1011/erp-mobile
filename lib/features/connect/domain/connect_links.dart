@@ -78,10 +78,25 @@ class ConnectLink {
     return ConnectLink(tenantCode: tenant, inviteCode: invite, conversationId: conversation, isShared: shared, isGroupLink: groupLink);
   }
 
+  /// Đường dẫn KHÔNG kèm tên miền mà hệ điều hành giao khi mở app bằng App Links / Universal Links lúc app còn tắt (Flutter chỉ đưa
+  /// `path?query`): chỉ nhận đúng dạng link mời `/<mã-dn>/moi|chung|nhom/<mã>` và QR thiết bị `/ghep/<mã>` (web ERP không có đường
+  /// dẫn nào trùng dạng này). Link hội thoại / mã doanh nghiệp trơn không nhận để khỏi lẫn với đường dẫn ERP.
+  static ConnectLink? tryParsePath(String raw) {
+    final text = raw.trim();
+    if (!text.startsWith('/') || text.startsWith('//')) return null;
+    final path = text.split(RegExp(r'[?#]')).first;
+    final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+    final isDevice = segments.length == 2 && segments.first == deviceSegment;
+    final isInvite = segments.length == 3 && (segments[1] == inviteSegment || segments[1] == sharedSegment || segments[1] == groupSegment);
+    if (!isDevice && !isInvite) return null;
+    return tryParse('$customScheme://$customHost/${segments.join('/')}');
+  }
+
   /// Link trong dữ liệu push của kênh khách: `type` bắt đầu bằng `connect.`.
   static ConnectLink? fromPushData(Map<String, dynamic> data) {
     final type = (data['type'] ?? data['eventType'] ?? '').toString();
-    if (!type.startsWith('connect.') || type.startsWith(staffInboxPrefix)) return null;
+    // `connect.call.*` là chuông cuộc gọi (phân hệ call xử lý), không phải thông báo tin.
+    if (!type.startsWith('connect.') || type.startsWith(staffInboxPrefix) || type.startsWith('connect.call.')) return null;
     final conv = (data['conversationId'] ?? data['conversation_id'])?.toString().trim();
     final tenant = (data['tenantCode'] ?? data['tenant_code'] ?? '').toString().trim().toLowerCase();
     return ConnectLink(tenantCode: tenant, conversationId: (conv == null || conv.isEmpty) ? null : conv);

@@ -9,7 +9,10 @@ import 'package:power_quality_analysis/features/auth/presentation/providers/auth
 import 'package:power_quality_analysis/features/chat/presentation/providers/chat_provider.dart';
 import 'package:power_quality_analysis/features/connect/data/connect_services.dart';
 import 'package:power_quality_analysis/features/connect/data/mock/mock_connect_backend.dart';
+import 'package:power_quality_analysis/features/connect/call/connect_call_log.dart';
 import 'package:power_quality_analysis/features/connect/domain/connect_models.dart';
+import 'package:power_quality_analysis/features/connect/presentation/auth/connect_qr_scanner.dart';
+import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_case_banner.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -97,6 +100,9 @@ const CustomerSession kTestSessionAbc = CustomerSession(
   accessToken: 'tok-abc',
 );
 
+/// Hàm nhận mã của ô camera giả đang hiện (gọi để giả lập quét QR).
+ValueChanged<String>? fakeCameraScan;
+
 /// Gọi ở đầu `main()`: nạp bản dịch MỘT lần (rootBundle cần chạy ngoài FakeAsync của testWidgets).
 void connectTestSetUpAll() {
   setUpAll(() async {
@@ -112,6 +118,13 @@ Future<MockConnectBackend> setUpConnectEnv({Map<String, Object> prefs = const {}
   SessionVault.resetForTest(InMemorySecureKeyValueStore());
   final backend = MockConnectBackend();
   ConnectServices.instance.useMock(backend);
+  // Camera thật cần plugin native: test dùng ô giả; [fakeCameraScan] giả lập quét được mã.
+  ConnectScanners.cameraBuilder = (context, {required onCode, required active}) {
+    fakeCameraScan = onCode;
+    return const ColoredBox(key: Key('fakeCamera'), color: Colors.black);
+  };
+  ConnectCaseBanner.actionsUnsupported = false;
+  ConnectCallLog.instance.resetForTest();
   return backend;
 }
 

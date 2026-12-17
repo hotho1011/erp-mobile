@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/config/app_environment.dart';
+import '../../../call/presentation/call_voip_ios.dart';
 import '../../domain/connect_models.dart';
 import '../../domain/connect_repositories.dart';
 import 'connect_api_client.dart';
@@ -68,8 +69,10 @@ class ApiConnectAuthRepository implements ConnectAuthRepository {
     final inv = j['invitation'] is Map ? asMap(j['invitation']) : null;
     if (inviteCode != null && inv == null) throw const ConnectAuthException(ConnectAuthError.invalidRequest);
     return ConnectInvitePreview(
-      tenant: ConnectTenant(code: (str(j['tenantCode']) ?? tenantCode).toLowerCase(), name: str(j['tenantName']) ?? tenantCode, logoUrl: str(j['logoUrl'])),
+      tenant: ConnectTenant(code: (str(j['tenantCode']) ?? tenantCode).toLowerCase(), name: str(j['tenantName']) ?? tenantCode, logoUrl: str(j['logoUrl']) ?? str(j['tenantLogoUrl'])),
       inviteeName: str(inv?['inviteeName']),
+      inviterName: str(inv?['inviterName']) ?? str(asMap(inv?['inviter'])['name']) ?? str(asMap(inv?['inviter'])['displayName']),
+      inviterTitle: str(inv?['inviterTitle']) ?? str(inv?['inviterUnit']) ?? str(asMap(inv?['inviter'])['title']) ?? str(asMap(inv?['inviter'])['unit']),
       captchaRequired: str(j['captchaSiteKey']) != null,
     );
   });
@@ -659,7 +662,7 @@ class ApiConnectInboxRepository implements ConnectInboxRepository {
     if (filter.label != null && _labelIds.isEmpty) await listLabels();
     final j = asMap(await api.call('GET', 'chat/conversations', query: {
       if (filter.status != null) 'status': filter.status!.name,
-      if (filter.onlyMine) 'assignee': 'me',
+      if (filter.onlyMine) 'assignee': 'me' else if (filter.onlyUnassigned) 'assignee': 'unassigned',
       if (filter.label != null && _labelIds[filter.label] != null) 'label': _labelIds[filter.label],
       if (filter.query.trim().isNotEmpty) 'q': filter.query.trim(),
     }));
@@ -880,20 +883,49 @@ class ApiConnectDirectoryRepository implements ConnectCustomerDirectoryRepositor
 }
 
 class ApiConnectPushRepository implements ConnectPushRepository {
-  ApiConnectPushRepository(this.client);
+  ApiConnectPushRepository(this.client, {this.wallet});
   final ConnectApiClient client;
 
+  /// Mọi thẻ doanh nghiệp trong ví: thiết bị đăng ký với TỪNG doanh nghiệp (danh sách tin nhắn gộp nhiều doanh nghiệp, push của doanh
+  /// nghiệp nào cũng phải tới). Null = chỉ thẻ đang mở.
+  final List<CustomerSession> Function()? wallet;
+
+  List<CustomerSession?> get _targets {
+    final all = wallet?.call() ?? const <CustomerSession>[];
+    return all.isEmpty ? [null] : all;
+  }
+
   @override
-  Future<void> registerDevice({required String token, required String platform, required String deviceId}) =>
-      client.call('POST', '/api/connect/v1/devices', data: {'kind': 'fcm', 'platform': platform, 'token': token});
+  Future<void> registerDevice({required String token, required String platform, required String deviceId}) async {
+    Object? firstError;
+    var ok = 0;
+    for (final s in _targets) {
+      try {
+        await client.call('POST', '/api/connect/v1/devices', data: {
+          'kind': 'fcm',
+          'platform': platform,
+          'token': token,
+          // iPhone: token PushKit để đổ chuông cuộc gọi bằng CallKit cả khi app đã tắt (hợp đồng gọi mục 6.2).
+          'voipToken': ?CallVoipIos.token,
+          if (CallVoipIos.token != null) 'apnsSandbox': CallVoipIos.apnsSandbox,
+        }, session: s);
+        ok++;
+      } catch (e) {
+        firstError ??= e;
+      }
+    }
+    if (ok == 0 && firstError != null) throw firstError;
+  }
 
   @override
   Future<void> unregisterDevice({required String deviceId, String? token}) async {
     if (token == null || token.isEmpty) return;
-    try {
-      await client.call('POST', '/api/connect/v1/devices/remove', data: {'kind': 'fcm', 'token': token});
-    } catch (e) {
-      debugPrint('[Connect] unregister device failed: $e');
+    for (final s in _targets) {
+      try {
+        await client.call('POST', '/api/connect/v1/devices/remove', data: {'kind': 'fcm', 'token': token}, session: s);
+      } catch (e) {
+        debugPrint('[Connect] unregister device failed: $e');
+      }
     }
   }
 }

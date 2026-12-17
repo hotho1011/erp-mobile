@@ -110,7 +110,7 @@ class MockConnectBackend {
     return t;
   }
 
-  static const staffAn = ConnectParticipant(id: staffId, displayName: 'Nguyễn Văn An', isStaff: true, role: ConnectRole.owner);
+  static const staffAn = ConnectParticipant(id: staffId, displayName: 'Nguyễn Văn An', isStaff: true, role: ConnectRole.owner, online: true);
   static const customerB = ConnectParticipant(id: 'cust-2', displayName: 'Trần Minh', role: ConnectRole.member);
   static const customerC = ConnectParticipant(id: 'cust-3', displayName: 'Lê Hoa', role: ConnectRole.member);
 
@@ -258,7 +258,7 @@ class MockConnectAuthRepository implements ConnectAuthRepository {
         ConnectWorkspace(tenantCode: code, tenantName: backend.tenants[code]!.info.name, unreadCount: backend.unreadOf(code)),
   ];
 
-  CustomerSession _session(String code, {String? name}) {
+  CustomerSession _session(String code, {String? name, String? joined}) {
     final t = backend.tenant(code);
     return CustomerSession(
       accountId: t.meId,
@@ -266,6 +266,7 @@ class MockConnectAuthRepository implements ConnectAuthRepository {
       tenantCode: code,
       tenantName: t.info.name,
       accessToken: 'mock-ws-$code-${backend.nextId('t')}',
+      joinedConversationId: joined,
     );
   }
 
@@ -278,7 +279,14 @@ class MockConnectAuthRepository implements ConnectAuthRepository {
     final t = backend.tenants[tenantCode.trim().toLowerCase()];
     if (t == null) throw const ConnectAuthException(ConnectAuthError.invalidRequest);
     final inv = backend.invites[inviteCode];
-    return ConnectInvitePreview(tenant: t.info, inviteeName: inv?.inviteeName, phone: inv?.phone, captchaRequired: backend.captchaRequired);
+    return ConnectInvitePreview(
+      tenant: t.info,
+      inviteeName: inv?.inviteeName,
+      phone: inv?.phone,
+      captchaRequired: backend.captchaRequired,
+      inviterName: inv == null ? null : 'Nguyễn Văn An',
+      inviterTitle: inv == null ? null : 'Phòng Kinh doanh',
+    );
   });
 
   @override
@@ -292,7 +300,9 @@ class MockConnectAuthRepository implements ConnectAuthRepository {
         if (!isOrg && !personal) throw const ConnectAuthException(ConnectAuthError.invalidRequest);
         // Link cá nhân dùng MỘT LẦN, gắn thiết bị đầu tiên; link chung dùng lại được.
         if (personal && !backend.usedInvites.add(inviteCode!)) throw const ConnectAuthException(ConnectAuthError.invalidRequest);
-        return _session(code, name: displayName);
+        final t = backend.tenant(code);
+        final direct = t.conversations.values.where((c) => !c.isGroup).map((c) => c.id).firstOrNull;
+        return _session(code, name: displayName, joined: direct);
       });
 
   @override
@@ -466,14 +476,17 @@ class MockConnectAuthRepository implements ConnectAuthRepository {
 enum MockConnectSide { customer, staff }
 
 class MockConnectChatRepository implements ConnectChatRepository {
-  MockConnectChatRepository(this.backend, {this.side = MockConnectSide.customer});
+  MockConnectChatRepository(this.backend, {this.side = MockConnectSide.customer, this.tenantCode});
   final MockConnectBackend backend;
   final MockConnectSide side;
+
+  /// Phía khách: cố định doanh nghiệp (danh sách gộp nhiều doanh nghiệp); null = doanh nghiệp đang mở.
+  final String? tenantCode;
 
   @override
   ConnectChatCapabilities get capabilities => ConnectChatCapabilities(calls: side == MockConnectSide.staff, groupMembers: side == MockConnectSide.staff);
 
-  String get _code => side == MockConnectSide.customer ? backend.activeTenant() : MockConnectBackend.staffTenant;
+  String get _code => side == MockConnectSide.customer ? (tenantCode ?? backend.activeTenant()) : MockConnectBackend.staffTenant;
   MockTenantData get _t => backend.tenant(_code);
   String get _me => side == MockConnectSide.customer ? _t.meId : MockConnectBackend.staffId;
   String _n(String op) => 'chat.${side.name}.$op';
@@ -841,6 +854,7 @@ class MockConnectInboxRepository implements ConnectInboxRepository {
     final list = _t.inbox.values.where((i) {
       if (filter.status != null && i.status != filter.status) return false;
       if (filter.onlyMine && i.assigneeId != MockConnectBackend.staffId) return false;
+      if (filter.onlyUnassigned && (i.assigneeId ?? '').isNotEmpty) return false;
       if (filter.label != null && !i.labels.contains(filter.label)) return false;
       if (q.isNotEmpty && !i.conversation.title.toLowerCase().contains(q)) return false;
       return true;

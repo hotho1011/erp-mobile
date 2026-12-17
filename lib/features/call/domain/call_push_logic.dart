@@ -16,6 +16,10 @@ import 'call_models.dart';
 const String kCallPushIncomingType = 'call.incoming';
 const String kCallPushCancelledType = 'call.cancelled';
 
+/// Cuộc gọi của NHÂN VIÊN tới KHÁCH (SVN Connect, app khách): cùng các khoá, thêm `tenantCode`, `businessName`.
+const String kConnectCallPushIncomingType = 'connect.call.incoming';
+const String kConnectCallPushCancelledType = 'connect.call.cancelled';
+
 /// Chuông tối đa dù máy chủ báo số lớn hơn (an toàn: không để máy kêu mãi).
 const Duration kCallPushMaxRing = Duration(seconds: 90);
 
@@ -34,8 +38,10 @@ enum CallPushKind { incoming, cancelled, other }
 CallPushKind classifyCallPush(Map<String, dynamic>? data) {
   switch (data?['type']?.toString().trim()) {
     case kCallPushIncomingType:
+    case kConnectCallPushIncomingType:
       return CallPushKind.incoming;
     case kCallPushCancelledType:
+    case kConnectCallPushCancelledType:
       return CallPushKind.cancelled;
   }
   return CallPushKind.other;
@@ -58,7 +64,16 @@ class CallPushIncoming {
     required this.ringTimeout,
     required this.expiresAt,
     required this.deepLink,
+    this.tenantCode = '',
+    this.businessName = '',
+    this.connect = false,
   });
+
+  /// Cuộc gọi Connect: phía khách mang `tenantCode`/`businessName` (chọn thẻ doanh nghiệp, hiện tên doanh nghiệp); phía nhân viên
+  /// mang `kind: connect` + `groupName: Khách hàng`.
+  final String tenantCode;
+  final String businessName;
+  final bool connect;
 
   final String callId;
   final String conversationId;
@@ -73,7 +88,7 @@ class CallPushIncoming {
   final DateTime expiresAt;
   final String deepLink;
 
-  bool get isGroup => groupName.isNotEmpty || participantCount > 2;
+  bool get isGroup => !connect && (groupName.isNotEmpty || participantCount > 2);
 
   /// Tên hiện ra: tên người gọi, thiếu thì chữ trung tính.
   String get callerLabel => fromName.isNotEmpty ? fromName : 'Có người';
@@ -82,6 +97,10 @@ class CallPushIncoming {
 
   String get body {
     final kind = media == CallMedia.video ? 'Cuộc gọi video đến' : 'Cuộc gọi thoại đến';
+    if (connect) {
+      final from = businessName.isNotEmpty ? businessName : groupName;
+      return from.isEmpty ? kind : '$kind · $from';
+    }
     if (groupName.isNotEmpty) return '$kind · nhóm $groupName';
     if (participantCount > 2) return '$kind · nhóm $participantCount người';
     return kind;
@@ -124,6 +143,9 @@ class CallPushIncoming {
       ringTimeout: timeout,
       expiresAt: expires,
       deepLink: _text(data, 'deepLink'),
+      tenantCode: _text(data, 'tenantCode').toLowerCase(),
+      businessName: _text(data, 'businessName'),
+      connect: _text(data, 'type') == kConnectCallPushIncomingType || _text(data, 'kind') == 'connect',
     );
   }
 }

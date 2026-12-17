@@ -8,12 +8,12 @@ import 'package:power_quality_analysis/features/connect/presentation/auth/invite
 import 'package:power_quality_analysis/features/connect/presentation/auth/login_choice_screen.dart';
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_customers_screen.dart';
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_inbox_detail_sheet.dart';
-import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_invite_sheet.dart';
+import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_inbox_view.dart';
 import 'package:power_quality_analysis/features/connect/presentation/shell/customer_shell.dart';
 
 import 'connect_test_support.dart';
 
-const _widths = [320.0, 360.0, 412.0, 600.0];
+const _widths = [320.0, 360.0, 390.0, 412.0, 600.0, 768.0];
 
 void main() {
   connectTestSetUpAll();
@@ -68,7 +68,7 @@ void main() {
         await check(tester, 'DeviceLogin $tag');
       });
 
-      testWidgets('không tràn ở $tag: vỏ khách (danh sách doanh nghiệp, 3 tab, chuyển doanh nghiệp) và hộp Mời khách', (tester) async {
+      testWidgets('không tràn ở $tag: vỏ khách (Tin nhắn chung, Cuộc gọi, Tôi), khung chat khách, Mời khách + màn QR, tab Khách hàng', (tester) async {
         await setUpConnectEnv();
         await setScreen(tester, width: w, height: 760, keyboard: keyboard);
         final auth = TestAuth();
@@ -77,30 +77,31 @@ void main() {
 
         await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
         await settle(tester);
-        await check(tester, 'Workspaces $tag');
-
-        await auth.setActiveWorkspace('demo');
-        await settle(tester);
-        await check(tester, 'Chats $tag');
-        for (final tab in ['Thông báo', 'Tài khoản', 'Trò chuyện']) {
+        await check(tester, 'Messages $tag');
+        for (final tab in ['Cuộc gọi', 'Tôi', 'Tin nhắn']) {
           await tester.tap(find.text(tab).last);
           await settle(tester);
           await check(tester, '$tab $tag');
         }
-        await tester.tap(find.byKey(const Key('workspaceSwitcher')));
-        await settle(tester);
-        await check(tester, 'Switcher $tag');
+        await tester.tap(find.text('Công ty Demo'));
+        await settle(tester, frames: 10);
+        await check(tester, 'CustomerChat $tag');
 
         final backend = ConnectServices.instance.mockBackend!;
         backend.orgInviteEnabled = true;
-        await tester.pumpWidget(wrapApp(auth: TestAuth(staff: true), home: Scaffold(body: ConnectInviteSheet(repository: ConnectServices.instance.invite, share: (_, _) async {}))));
+        final staff = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage', 'connect.invite.manage'});
+        await tester.pumpWidget(wrapApp(auth: staff, home: const Scaffold(body: ConnectInboxView())));
+        await settle(tester);
+        await check(tester, 'StaffInbox $tag');
+        await tester.tap(find.byKey(const Key('inboxInvite')));
         await settle(tester);
         await tester.enterText(find.byKey(const Key('inviteName')), 'Nguyễn Văn Khách Hàng Rất Dài Tên');
         await tester.enterText(find.byKey(const Key('invitePhone')), '0912345678');
-        await tester.tap(find.byKey(const Key('inviteCreate')));
-        await settle(tester);
-        expect(find.byKey(const Key('inviteQr')), findsOneWidget);
         await check(tester, 'InviteSheet $tag');
+        await tester.tap(find.byKey(const Key('inviteCreate')));
+        await settle(tester, frames: 10);
+        expect(find.byKey(const Key('inviteQr')), findsOneWidget);
+        await check(tester, 'InviteQr $tag');
       });
     }
   }
@@ -134,15 +135,38 @@ void main() {
     }
   }
 
-  testWidgets('chữ to 1.6x vẫn không tràn ở 320px', (tester) async {
-    await setUpConnectEnv();
-    await setScreen(tester, width: 320, height: 760);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    for (final home in <Widget>[const LoginChoiceScreen(), const CustomerEntryScreen(), const InviteStartScreen(tenantCode: 'demo', inviteCode: 'KH-ANH'), const CustomerLoginScreen()]) {
-      await tester.pumpWidget(wrapApp(auth: TestAuth(), home: home));
+  for (final scale in [1.3, 1.6]) {
+    testWidgets('chữ to ${scale}x vẫn không tràn ở 320px: màn khách, vỏ khách, tab Khách hàng, Mời khách', (tester) async {
+      await setUpConnectEnv();
+      await setScreen(tester, width: 320, height: 760);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      for (final home in <Widget>[const LoginChoiceScreen(), const CustomerEntryScreen(), const InviteStartScreen(tenantCode: 'demo', inviteCode: 'KH-ANH'), const CustomerLoginScreen()]) {
+        await tester.pumpWidget(wrapApp(auth: TestAuth(), home: home));
+        await settle(tester);
+        await check(tester, '${home.runtimeType} ${scale}x');
+      }
+      final auth = TestAuth();
+      await auth.addWalletSession(kTestSession);
+      await auth.addWalletSession(kTestSessionAbc, activate: false);
+      await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
       await settle(tester);
-      await check(tester, '${home.runtimeType} 1.6x');
-    }
-  });
+      await check(tester, 'Shell ${scale}x');
+      for (final tab in ['Cuộc gọi', 'Tôi']) {
+        await tester.tap(find.text(tab).last);
+        await settle(tester);
+        await check(tester, '$tab ${scale}x');
+      }
+      final staff = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage', 'connect.invite.manage'});
+      await tester.pumpWidget(wrapApp(auth: staff, home: const Scaffold(body: ConnectInboxView())));
+      await settle(tester);
+      await check(tester, 'StaffInbox ${scale}x');
+      await tester.tap(find.byKey(const Key('inboxInvite')));
+      await settle(tester);
+      await tester.enterText(find.byKey(const Key('inviteName')), 'Chị Lan');
+      await tester.tap(find.byKey(const Key('inviteCreate')));
+      await settle(tester, frames: 10);
+      await check(tester, 'InviteQr ${scale}x');
+    });
+  }
 }

@@ -32,12 +32,20 @@ class _CallOverlayHostState extends State<CallOverlayHost> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final key = '${auth.isLoggedIn}|${auth.userId}|${auth.tenantId ?? auth.tenantSlug ?? ''}';
+    // Phiên KHÁCH (SVN Connect): gắn cuộc gọi theo doanh nghiệp đang mở (đổi doanh nghiệp thì gắn lại).
+    final customer = auth.isCustomerSession ? auth.customerSession : null;
+    final key = customer != null
+        ? 'customer|${customer.tenantCode}|${customer.accountId}|${auth.customerWallet.length}'
+        : '${auth.isLoggedIn}|${auth.userId}|${auth.tenantId ?? auth.tenantSlug ?? ''}';
     if (key != _attachedKey) {
       _attachedKey = key;
       final chat = context.read<ChatProvider>();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (customer != null) {
+          CallService.instance.attachCustomer(CallService.customerBindingFactory?.call(), navigatorKey: widget.navigatorKey);
+          return;
+        }
         CallService.instance.attach(
           loggedIn: auth.isLoggedIn,
           userId: auth.userId,

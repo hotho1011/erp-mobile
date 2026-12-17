@@ -145,3 +145,31 @@ Mã ở `lib/features/shared_docs/google/`, gọi `/api/shared/v1/google-drive` 
 - **Cài đặt** (route mới nối `GET|PUT settings`): mức chia sẻ mặc định của khách mới + 4 công tắc (người phụ trách tự đổi mức chia sẻ, nhắn riêng từ nhóm chung, báo người phụ trách khi có nhắn riêng, xem trước nội dung trong thông báo khách); lưu ngay từng thay đổi, lỗi thì báo và giữ giá trị cũ. Hạn mức Zalo chỉ đọc (chỉnh ở web/Super admin).
 - **Liên kết web** `/customers?conversation=<id>` mở đúng hội thoại, `/customers?view=customers|invite|settings` mở đúng màn (thông báo chuông/Trợ lý); thiếu quyền thì ở lại hộp thư.
 - Không làm: biểu tượng riêng `module.connect` từ Thư viện icon (mobile dùng biểu tượng hệ thống), mục trong màn Desktop dashboard và trong "Ứng dụng phân hệ".
+
+## 10. Làm lại theo thiết kế chốt 18/12 (`ERP-local/svn-connect-thiet-ke-lai.html`)
+
+**Khách**
+- Màn đầu (`LoginChoiceScreen`): hai thẻ lớn Nhân viên / Khách hàng, mỗi thẻ một dòng mô tả.
+- Khách hàng (`CustomerEntryScreen`): ô camera quét QR NGAY trên màn (`ConnectCameraView`, `mobile_scanner`; quyền camera hệ điều hành hỏi lúc màn này mở; từ chối thì còn dán link), ô "Hoặc dán link mời" + "Tiếp tục". Có chữ trong bộ nhớ tạm thì chỉ HỎI "Dùng link đã sao chép?" (`Clipboard.hasStrings`, không đọc nội dung, không bật thông báo dán của iOS); đọc khi khách bấm. Cùng màn dùng để thêm doanh nghiệp (`scanConnectInvite`).
+- Mở link mời (`InviteStartScreen`): logo doanh nghiệp, "Trò chuyện với <DN>", "<nhân viên mời> · <đơn vị>" (đọc `invitation.inviterName|inviter.name`, `inviterTitle|inviter.title` nếu máy chủ trả), tên khách điền sẵn, một nút "Bắt đầu" -> vào thẳng chat (`joinedConversationId`). Doanh nghiệp đã có trong ví -> mở thẳng chat, không hỏi tên.
+- App Links / Universal Links: manifest (`connect.svndts.com`, autoVerify) và entitlements (`applinks:connect.svndts.com`) đã có. Mở NGUỘI Flutter chỉ giao đường dẫn: `ConnectLink.tryParsePath` nhận đúng `/<mã-dn>/moi|chung|nhom/<mã>` và `/ghep/<mã>` (web ERP không có đường dẫn trùng); `main.dart` có `onGenerateInitialRoutes` để chỉ dựng MỘT màn gốc (trước đây Navigator xếp chồng màn gốc theo từng đoạn đường dẫn).
+- Vỏ khách (`CustomerShell`): Tin nhắn / Cuộc gọi / Tôi (máy tính bảng >= 720px: thanh bên). Tin nhắn GỘP mọi doanh nghiệp + nhóm (`CustomerInboxController`, mỗi doanh nghiệp một repository/thẻ/socket qua `ConnectServices.customerChatFor`), sắp ghim rồi giờ, chưa đọc, xem trước "Tên: ..."/"Bạn: ...", tìm, nút quét QR thêm doanh nghiệp. Mở chat: đầu khung là tên nhân viên + "<DN> · đang hoạt động" (cờ `online` của người tham gia nếu máy chủ gửi) + nút gọi thoại/video. Tôi: doanh nghiệp đã kết nối (rời doanh nghiệp), cài đặt thông báo áp cho MỌI doanh nghiệp, thiết bị, ngôn ngữ, đăng xuất. Bỏ bộ chuyển doanh nghiệp và tab Thông báo.
+- Push đăng ký với MỌI doanh nghiệp trong ví (`ApiConnectPushRepository(wallet:)`), kèm `voipToken`/`apnsSandbox` trên iPhone.
+
+**Nhân viên** (tab Khách hàng trong Tin nhắn)
+- Chip Của tôi (`assignee=me`) / Chờ nhận + số (`assignee=unassigned`, chưa xong) / Tất cả; tìm; menu ⋮ (Danh bạ khách, Cài đặt cho quản trị); nút nổi "Mời khách".
+- Mời khách: ngăn trượt Tên + Số điện thoại (không bắt buộc) -> "Tạo lời mời" -> màn QR lớn "Mời <tên> · Dùng 1 lần · N giờ", "Gửi qua Zalo" (bảng chia sẻ, câu mời soạn sẵn kèm link cửa hàng), "Sao chép link"; "QR chung của công ty" mở từ ngăn trượt.
+- Trong chat: dải trạng thái dưới thanh tiêu đề (`ConnectCaseBanner`, chỗ cắm `ChatThreadScreen.topBanner`): Chờ nhận -> "Nhận" (`PUT conversations/:id/assignee {userId: mình}` + `PUT status open`) -> Đang xử lý -> "Xong" (`status resolved`) -> Đã xong -> "Mở lại". Dùng route có sẵn (docs/svn-connect.md 4.3); máy chủ trả 404 thì ẩn nút (vẫn hiện trạng thái), 403 báo "không có quyền". Khi web chốt route "claim" riêng chỉ cần đổi `_take`.
+
+**Sáng/tối, cỡ chữ**: màn Connect đọc màu từ `ConnectPalette.of(context)` (theo `Theme.brightness`). App hiện chỉ có theme sáng (khung chat dùng chung còn màu cứng) nên trên máy vẫn sáng; ảnh chụp tối ở test. Test bố cục 320-768px, bàn phím, chữ 1.3x/1.6x.
+
+## 11. Gọi thoại/video khách <-> nhân viên (hợp đồng `ERP-local/connect-goi-hop-dong.md` v1)
+
+Tái dùng NGUYÊN lớp cuộc gọi nội bộ (CallController, LiveKit, chuông, CallKit/PushKit, thông báo toàn màn hình, foreground service, màn cuộc gọi). `CallService` nay gắn vào một `CallBinding`:
+- `StaffCallBinding`: y như trước (socket realtime + REST `/api/realtime/v1/calls`).
+- `ConnectCallBinding` (khách, doanh nghiệp đang mở): `ConnectCustomerCallApi` (`/api/connect/v1/calls`, Bearer thẻ doanh nghiệp; lỗi nghiệp vụ HTTP 200 `ok:false`), socket `/realtime/socket.io` của MỌI doanh nghiệp trong ví nghe `call.incoming`/`call.state`. Chuông của doanh nghiệp khác -> chuyển doanh nghiệp đang mở, phiên mới tự nhặt chuông (`calls/ringing`). Bấm Nghe trên CallKit (không có mã doanh nghiệp) -> thử doanh nghiệp đang mở rồi các doanh nghiệp khác, nhớ `callId -> doanh nghiệp`.
+- Khách gọi: nút ở đầu chat 1-1 -> `POST calls` -> vào LiveKit ngay bằng thẻ trả kèm. Nhân viên gọi khách: nút ở đầu chat khách 1-1 -> REST `POST /api/realtime/v1/calls/connect` (mã hội thoại `connect:<id>` trong `CallService`); nhận cuộc khách gọi tới đi đường cuộc gọi nội bộ, tên lấy từ khối `connect`.
+- Push: `connect.call.incoming|cancelled` được coi là gói cuộc gọi (Dart + native Android `CallPushLogic.java`), dòng phụ là tên doanh nghiệp; iOS VoIP native đọc cùng khoá. Không còn bị định tuyến như thông báo tin.
+- Thẻ cuộc gọi (`kind: call`) trong hội thoại Connect hiện như chat nội bộ, có "Gọi lại". Nhóm khách: không gọi thật (hợp đồng), giữ nút họp bằng link cho nhân viên.
+- Tab Cuộc gọi của khách: nhật ký lưu trên máy (`ConnectCallLog`, ghi khi `call.state` kết thúc), bấm mở lại hội thoại. Máy chủ chưa có API lịch sử cuộc gọi cho khách.
+- Chưa kiểm trên máy thật (không build). Ghi âm tin nhắn thoại trong chat: chưa có (chat nội bộ cũng chưa có bộ ghi; cần thêm plugin native).

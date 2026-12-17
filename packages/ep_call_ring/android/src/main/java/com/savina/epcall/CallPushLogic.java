@@ -41,9 +41,21 @@ public final class CallPushLogic {
     return type == null ? "" : type.trim();
   }
 
+  /** Cuộc gọi của nhân viên tới KHÁCH (SVN Connect): cùng khoá, thêm {@code tenantCode}, {@code businessName}. */
+  public static final String TYPE_CONNECT_INCOMING = "connect.call.incoming";
+  public static final String TYPE_CONNECT_CANCELLED = "connect.call.cancelled";
+
+  static boolean isIncomingType(String type) {
+    return TYPE_INCOMING.equals(type) || TYPE_CONNECT_INCOMING.equals(type);
+  }
+
+  static boolean isCancelledType(String type) {
+    return TYPE_CANCELLED.equals(type) || TYPE_CONNECT_CANCELLED.equals(type);
+  }
+
   public static boolean isCallPush(Map<String, String> data) {
     String type = typeOf(data);
-    return TYPE_INCOMING.equals(type) || TYPE_CANCELLED.equals(type);
+    return isIncomingType(type) || isCancelledType(type);
   }
 
   /* ------------------------------------------------------------ gói đến */
@@ -57,6 +69,9 @@ public final class CallPushLogic {
     public final int participantCount;
     public final long ringTimeoutMs;
     public final long expiresAtMs;
+    /** Cuộc gọi Connect: dòng phụ là tên doanh nghiệp (khách) hoặc "Khách hàng" (nhân viên), không có chữ "nhóm". */
+    public boolean connect;
+    public String businessName = "";
 
     Incoming(String callId, String conversationId, boolean video, String fromName, String groupName, int participantCount,
         long ringTimeoutMs, long expiresAtMs) {
@@ -80,6 +95,10 @@ public final class CallPushLogic {
 
     public String body() {
       String kind = video ? "Cuộc gọi video đến" : "Cuộc gọi thoại đến";
+      if (connect) {
+        String from = businessName.isEmpty() ? groupName : businessName;
+        return from.isEmpty() ? kind : kind + " · " + from;
+      }
       if (!groupName.isEmpty()) return kind + " · nhóm " + groupName;
       if (participantCount > 2) return kind + " · nhóm " + participantCount + " người";
       return kind;
@@ -119,7 +138,7 @@ public final class CallPushLogic {
    * {@code expiresAt} thì dùng {@code sentAtMs} (giờ FCM gửi) + ringTimeoutMs; cả hai không có thì bỏ qua gói.
    */
   public static Incoming parseIncoming(Map<String, String> data, long sentAtMs) {
-    if (!TYPE_INCOMING.equals(typeOf(data))) return null;
+    if (!isIncomingType(typeOf(data))) return null;
     String callId = text(data, "callId");
     if (callId.isEmpty()) return null;
     long raw = longOf(data.get("ringTimeoutMs"), -1);
@@ -128,7 +147,7 @@ public final class CallPushLogic {
     long expires = parseIsoUtc(text(data, "expiresAt"));
     if (expires <= 0 && sentAtMs > 0) expires = sentAtMs + timeout;
     if (expires <= 0) return null;
-    return new Incoming(
+    Incoming incoming = new Incoming(
         callId,
         text(data, "conversationId"),
         "video".equals(text(data, "media")),
@@ -137,11 +156,14 @@ public final class CallPushLogic {
         (int) Math.max(0, longOf(data.get("participantCount"), 0)),
         timeout,
         expires);
+    incoming.connect = TYPE_CONNECT_INCOMING.equals(typeOf(data)) || "connect".equals(text(data, "kind"));
+    incoming.businessName = text(data, "businessName");
+    return incoming;
   }
 
   /** {@code callId} của gói {@code call.cancelled}; {@code null} nếu không phải gói huỷ hợp lệ. */
   public static String parseCancelCallId(Map<String, String> data) {
-    if (!TYPE_CANCELLED.equals(typeOf(data))) return null;
+    if (!isCancelledType(typeOf(data))) return null;
     String id = text(data, "callId");
     return id.isEmpty() ? null : id;
   }

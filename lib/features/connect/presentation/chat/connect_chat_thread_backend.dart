@@ -349,9 +349,9 @@ class ConnectChatThreadBackend extends ChatThreadBackend {
     initialTitle: (message?.body.trim().isNotEmpty ?? false) ? message!.body.trim() : null,
   );
 
-  /// Nút "Gọi" (chỉ nhân viên, khi backend báo `canCall`): họp bằng link có khách, gửi link vào hội thoại rồi vào phòng.
+  /// Nút "Gọi" họp bằng link (chỉ nhân viên, chỉ NHÓM khách: hội thoại 1-1 gọi thoại/video thật qua `ConnectCallButtons`).
   @override
-  List<Widget> headerActions(BuildContext context) => !repository.capabilities.calls
+  List<Widget> headerActions(BuildContext context) => !repository.capabilities.calls || !isGroup
       ? const []
       : [
           IconButton(

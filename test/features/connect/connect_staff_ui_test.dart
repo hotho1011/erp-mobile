@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:power_quality_analysis/features/connect/data/api/connect_http.dart';
 import 'package:power_quality_analysis/features/connect/data/connect_services.dart';
 import 'package:power_quality_analysis/features/connect/data/mock/mock_connect_backend.dart';
+import 'package:power_quality_analysis/features/connect/domain/connect_models.dart';
 import 'package:power_quality_analysis/features/connect/domain/connect_repositories.dart';
+import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_case_banner.dart';
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_customers_screen.dart';
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_inbox_detail_sheet.dart';
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_inbox_view.dart';
@@ -76,7 +79,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('resendLink')));
     await settle(tester);
-    expect(shared.single, allOf(contains('Mời trao đổi với Công ty Demo'), contains('https://connect.svndts.com/demo/moi/'), contains('App Store'), contains('CH Play')));
+    expect(shared.single, allOf(contains('Công ty Demo mời bạn trò chuyện'), contains('https://connect.svndts.com/demo/moi/'), contains('App Store'), contains('CH Play')));
   });
 
   testWidgets('tạo khách TRƯỚC: tên + số + tin đầu -> khách "chờ tham gia", QR + link cá nhân; hai chạm tới chia sẻ', (tester) async {
@@ -214,7 +217,7 @@ void main() {
     await auth.addWalletSession(kTestSession);
     await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
     await settle(tester);
-    for (final tab in ['Trò chuyện', 'Thông báo', 'Tài khoản']) {
+    for (final tab in ['Tin nhắn', 'Cuộc gọi', 'Tôi']) {
       await tester.tap(find.text(tab).last);
       await settle(tester);
       expect(find.textContaining('Phụ trách'), findsNothing, reason: tab);
@@ -262,15 +265,89 @@ void main() {
     });
   });
 
-  testWidgets('Customer Inbox: tile hiển thị "Phụ trách" + biểu tượng, nút "Khách hàng" mở danh bạ', (tester) async {
+  testWidgets('Customer Inbox: chip Của tôi / Chờ nhận (số) / Tất cả; nút nổi Mời khách; menu mở danh bạ', (tester) async {
     await setScreen(tester, width: 400, height: 1000);
     final auth = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage', 'connect.invite.manage'});
     await tester.pumpWidget(wrapApp(auth: auth, home: const Scaffold(body: ConnectInboxView())));
     await settle(tester);
-    expect(find.text('Phụ trách: Nguyễn Văn An'), findsOneWidget);
-    expect(find.text('Chưa có người phụ trách'), findsOneWidget, reason: 'nhóm chưa phân công');
+    // Mặc định "Của tôi": hội thoại mình phụ trách.
+    expect(find.byKey(const Key('inbox_conv-direct')), findsOneWidget);
+    expect(find.byKey(const Key('inbox_conv-group')), findsNothing, reason: 'nhóm chưa ai phụ trách không nằm trong Của tôi');
+    expect(find.descendant(of: find.byKey(const Key('scopeWaiting')), matching: find.text('1')), findsOneWidget, reason: 'số Chờ nhận');
+    expect(find.byKey(const Key('inboxInvite')), findsOneWidget, reason: 'nút nổi Mời khách');
+
+    await tester.tap(find.byKey(const Key('scopeWaiting')));
+    await settle(tester);
+    expect(find.byKey(const Key('inbox_conv-group')), findsOneWidget);
+    expect(find.byKey(const Key('inbox_conv-direct')), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('inbox_conv-group')), matching: find.text('Chờ nhận')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('scopeAll')));
+    await tester.tap(find.byKey(const Key('scopeAll')));
+    await settle(tester);
+    expect(find.byKey(const Key('inbox_conv-group')), findsOneWidget);
+    expect(find.byKey(const Key('inbox_conv-direct')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('inboxMore')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('inboxCustomers')));
     await settle(tester);
     expect(find.byType(ConnectCustomersScreen), findsOneWidget);
   });
+
+  testWidgets('chat khách (nhân viên): dải trạng thái Chờ nhận -> Nhận -> Đang xử lý -> Xong -> Đã xong -> Mở lại', (tester) async {
+    await setScreen(tester, width: 400, height: 1000);
+    final auth = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage'});
+    await tester.pumpWidget(wrapApp(auth: auth, home: const Scaffold(body: ConnectInboxView())));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('scopeWaiting')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('inbox_conv-group')));
+    await settle(tester, frames: 10);
+    expect(find.byKey(const Key('caseBanner')), findsOneWidget);
+    expect(find.text('Chờ nhận'), findsWidgets);
+    await tester.tap(find.byKey(const Key('caseTake')));
+    await settle(tester);
+    final item = backend.tenant('demo').inbox['conv-group']!;
+    expect(item.assigneeId, MockConnectBackend.staffId, reason: 'Nhận = mình phụ trách');
+    expect(item.status, ConnectInboxStatus.open);
+    expect(find.byKey(const Key('caseFinish')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('caseFinish')));
+    await settle(tester);
+    expect(backend.tenant('demo').inbox['conv-group']!.status, ConnectInboxStatus.resolved);
+    expect(find.byKey(const Key('caseReopen')), findsOneWidget);
+  });
+
+  testWidgets('máy chủ chưa có route trạng thái (404): ẩn nút Nhận/Xong một cách an toàn, vẫn hiện trạng thái', (tester) async {
+    await setScreen(tester, width: 400, height: 900);
+    const item = ConnectInboxItem(
+      conversation: ConnectConversation(id: 'x', kind: ConnectConversationKind.direct, title: 'Khách X', participants: []),
+      status: ConnectInboxStatus.open,
+    );
+    await tester.pumpWidget(wrapApp(
+      auth: TestAuth(staff: true),
+      home: Scaffold(body: ConnectCaseBanner(item: item, inbox: _MissingRoutesInbox(ConnectServices.instance.inbox), selfId: 'staff-1')),
+    ));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('caseTake')));
+    await settle(tester);
+    expect(find.byKey(const Key('caseTake')), findsNothing);
+    expect(find.byKey(const Key('caseFinish')), findsNothing);
+    expect(find.text('Chờ nhận'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing, reason: '404 không báo lỗi đỏ');
+  });
+}
+
+class _MissingRoutesInbox implements ConnectInboxRepository {
+  _MissingRoutesInbox(this.inner);
+  final ConnectInboxRepository inner;
+
+  @override
+  Future<void> assign(String conversationId, String? staffId) async => throw const ConnectApiException(status: 404, code: 'NOT_FOUND', message: 'Cannot PUT');
+
+  @override
+  Future<void> setStatus(String conversationId, ConnectInboxStatus status) async => throw const ConnectApiException(status: 404);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -65,7 +65,7 @@ void main() {
     await auth.addWalletSession(kTestSession);
     await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
     await settle(tester);
-    await tester.tap(find.text('Tài khoản').last);
+    await tester.tap(find.text('Tôi').last);
     await settle(tester);
     expect(tester.widget<SwitchListTile>(find.byKey(const Key('hidePreview'))).value, isFalse);
     await tester.ensureVisible(find.byKey(const Key('hidePreview')));
@@ -122,13 +122,15 @@ void main() {
       expect(find.byTooltip('Biểu tượng cảm xúc'), findsOneWidget, reason: 'có emoji/nhãn dán');
     });
 
-    testWidgets('nhân viên: nút Gọi tạo họp, gửi link vào hội thoại và mở phòng; không gửi nhịp đang xem', (tester) async {
+    testWidgets('nhân viên, NHÓM khách: nút Gọi tạo họp, gửi link vào hội thoại và mở phòng; 1-1 không có nút họp (gọi thật); không gửi nhịp đang xem', (tester) async {
       await openThread(tester, 'conv-direct', staff: true);
+      expect(find.byKey(const Key('callButton')), findsNothing, reason: '1-1 gọi thoại/video thật, không qua link họp');
       expect(backend.calls.where((c) => c.contains('viewing') && c.contains('staff')).length, lessThanOrEqualTo(1));
+      await openThread(tester, 'conv-group', staff: true);
       await tester.tap(find.byKey(const Key('callButton')));
       await tester.pumpAndSettle();
       expect(backend.calls.where((c) => c.startsWith('call.MEET')), isNotEmpty);
-      expect(backend.tenant('demo').messages['conv-direct']!.last.body, contains('/meet/MEET'));
+      expect(backend.tenant('demo').messages['conv-group']!.last.body, contains('/meet/MEET'));
     });
 
     testWidgets('thông tin nhóm: trưởng nhóm nhường quyền; phó nhóm của khách không thêm/bớt người', (tester) async {

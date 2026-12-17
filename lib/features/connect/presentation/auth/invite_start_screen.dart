@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/i18n/app_i18n.dart';
@@ -12,7 +11,8 @@ import '../../domain/connect_models.dart';
 import '../connect_style.dart';
 import '../shell/customer_shell.dart';
 
-/// Mở link / quét QR mời: tên điền sẵn (hoặc tự gõ) -> "Bắt đầu" -> chat ngay, KHÔNG OTP. Thẻ doanh nghiệp vào "ví phiên" của máy.
+/// Mở link / quét QR mời: "Trò chuyện với (Doanh nghiệp)", logo, tên nhân viên mời, tên khách điền sẵn, MỘT nút "Bắt đầu" -> vào chat
+/// ngay, KHÔNG OTP. Thẻ doanh nghiệp vào "ví phiên" của máy; lần sau mở app là vào thẳng danh sách tin nhắn.
 class InviteStartScreen extends StatefulWidget {
   const InviteStartScreen({super.key, required this.tenantCode, this.inviteCode});
 
@@ -35,7 +35,12 @@ class _InviteStartScreenState extends State<InviteStartScreen> {
   @override
   void initState() {
     super.initState();
+    _nameCtl.addListener(_onName);
     _load();
+  }
+
+  void _onName() {
+    if (mounted) setState(() => _failed = false);
   }
 
   @override
@@ -52,7 +57,11 @@ class _InviteStartScreenState extends State<InviteStartScreen> {
       setState(() {
         _preview = p;
         _loading = false;
-        if ((p.inviteeName ?? '').isNotEmpty && _nameCtl.text.isEmpty) _nameCtl.text = p.inviteeName!;
+        if (_nameCtl.text.isEmpty) {
+          final known = context.read<AuthProvider>().customerWallet.map((s) => s.displayName).where((n) => n.trim().isNotEmpty).firstOrNull;
+          final name = (p.inviteeName ?? '').trim().isNotEmpty ? p.inviteeName! : (known ?? '');
+          if (name.isNotEmpty) _nameCtl.text = name;
+        }
       });
     } catch (_) {
       // Mã sai / hết hạn / đã dùng: một thông báo chung (chống dò).
@@ -63,13 +72,22 @@ class _InviteStartScreenState extends State<InviteStartScreen> {
   Future<void> _start() async {
     final name = _nameCtl.text.trim();
     if (name.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
     setState(() { _busy = true; _failed = false; });
     try {
-      await ConnectWorkspaceActions(auth).startWithInvite(tenantCode: widget.tenantCode, inviteCode: widget.inviteCode, displayName: name);
+      final session = await ConnectWorkspaceActions(auth).startWithInvite(tenantCode: widget.tenantCode, inviteCode: widget.inviteCode, displayName: name);
       if (!mounted) return;
-      navigator.pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const CustomerShell()), (r) => false);
+      // Vào thẳng cuộc trò chuyện vừa tạo: vỏ khách nhận link hội thoại khi dựng xong. Đã có vỏ khách bên dưới (thêm doanh nghiệp
+      // khi đang là khách) thì quay về đó, không dựng vỏ mới.
+      final conv = session.joinedConversationId;
+      ConnectLinkInbox.pending.value = ConnectLink(tenantCode: session.tenantCode, conversationId: (conv ?? '').isEmpty ? null : conv);
+      if (CustomerShell.mounted > 0) {
+        navigator.popUntil((r) => r.isFirst);
+      } else {
+        navigator.pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const CustomerShell()), (r) => false);
+      }
     } catch (e) {
       // Link cá nhân gắn thiết bị đầu tiên (409), giới hạn tốc độ (429), mạng: nói gọn, chỉ cách xử lý.
       final key = e is ConnectAuthException
@@ -86,80 +104,92 @@ class _InviteStartScreenState extends State<InviteStartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tenant = _preview?.tenant;
+    final p = ConnectPalette.of(context);
+    final preview = _preview;
+    final tenant = preview?.tenant;
+    final inviter = [preview?.inviterName, preview?.inviterTitle].where((s) => (s ?? '').trim().isNotEmpty).join(' · ');
     return Scaffold(
-      backgroundColor: ConnectStyle.surface,
+      backgroundColor: p.bg,
       appBar: AppBar(
-        backgroundColor: ConnectStyle.surface,
+        backgroundColor: p.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: ConnectStyle.ink),
+          icon: Icon(Icons.arrow_back_ios_new, size: 18, color: p.ink),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: ConnectStyle.maxFormWidth),
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              child: _loading
-                  ? const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator(color: ConnectStyle.brand)))
-                  : _invalid || tenant == null
-                  ? Column(
-                      key: const Key('inviteInvalid'),
-                      children: [
-                        const SizedBox(height: 40),
-                        const Icon(Icons.link_off_rounded, size: 48, color: ConnectStyle.muted),
-                        const SizedBox(height: 12),
-                        Text('connect.invite.invalid'.tr(), textAlign: TextAlign.center, style: const TextStyle(color: ConnectStyle.muted, fontSize: 14, height: 1.4)),
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: ConnectMaxWidth(
+            child: _loading
+                ? Padding(padding: const EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator(color: p.brand)))
+                : _invalid || tenant == null
+                ? Column(
+                    key: const Key('inviteInvalid'),
+                    children: [
+                      const SizedBox(height: 48),
+                      Icon(Icons.link_off_rounded, size: 52, color: p.muted),
+                      const SizedBox(height: 12),
+                      Text('connect.invite.invalid'.tr(), textAlign: TextAlign.center, style: TextStyle(color: p.ink, fontSize: 17, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 6),
+                      Text('connect.invite.invalid_hint'.tr(), textAlign: TextAlign.center, style: TextStyle(color: p.muted, fontSize: 14, height: 1.4)),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      Center(child: ConnectTenantLogo(name: tenant.name, logoUrl: tenant.logoUrl, size: 76)),
+                      const SizedBox(height: 18),
+                      Text(
+                        'connect.invite.chat_with'.tr(args: {'tenant': tenant.name}),
+                        key: const Key('inviteTenantName'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: p.ink, height: 1.25),
+                      ),
+                      if (inviter.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(inviter, key: const Key('inviteInviter'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: p.muted)),
                       ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(child: ConnectAvatar(name: tenant.name, size: 64)),
-                        const SizedBox(height: 14),
-                        Text('connect.invite.from'.tr(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: ConnectStyle.muted)),
-                        const SizedBox(height: 2),
-                        Text(tenant.name, key: const Key('inviteTenantName'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ConnectStyle.ink)),
-                        const SizedBox(height: 22),
-                        TextField(
-                          key: const Key('inviteNameField'),
-                          controller: _nameCtl,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.done,
-                          decoration: ConnectStyle.field('connect.invite.name'.tr(), prefix: const Icon(Icons.person_outline_rounded)),
-                          onChanged: (_) => setState(() => _failed = false),
-                          onSubmitted: (_) => _start(),
-                        ),
-                        const SizedBox(height: 16),
-                        if (_preview?.captchaRequired == true)
-                          OutlinedButton.icon(
-                            key: const Key('inviteOpenBrowser'),
-                            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(ConnectStyle.touch)),
-                            icon: const Icon(Icons.open_in_browser_rounded),
-                            label: Text('connect.invite.open_browser'.tr()),
-                            onPressed: () => launchUrl(Uri.parse(ConnectLink(tenantCode: widget.tenantCode, inviteCode: widget.inviteCode).toWebLink()), mode: LaunchMode.externalApplication),
-                          )
-                        else
+                      const SizedBox(height: 28),
+                      TextField(
+                        key: const Key('inviteNameField'),
+                        controller: _nameCtl,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        style: TextStyle(color: p.ink, fontSize: 16),
+                        decoration: p.input('connect.invite.name'.tr(), prefix: Icon(Icons.person_outline_rounded, color: p.muted)),
+                        onSubmitted: (_) => _start(),
+                      ),
+                      const SizedBox(height: 16),
+                      if (preview?.captchaRequired == true)
+                        OutlinedButton.icon(
+                          key: const Key('inviteOpenBrowser'),
+                          style: p.secondary(height: 52),
+                          icon: const Icon(Icons.open_in_browser_rounded),
+                          label: Text('connect.invite.open_browser'.tr()),
+                          onPressed: () => launchUrl(Uri.parse(ConnectLink(tenantCode: widget.tenantCode, inviteCode: widget.inviteCode).toWebLink()), mode: LaunchMode.externalApplication),
+                        )
+                      else
                         FilledButton(
                           key: const Key('inviteStart'),
-                          style: ConnectStyle.primaryButton(),
-                          onPressed: _busy ? null : _start,
-                          child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text('connect.invite.start'.tr()),
+                          style: p.primary(height: 52),
+                          onPressed: _busy || _nameCtl.text.trim().isEmpty ? null : _start,
+                          child: _busy ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: p.onBrand)) : Text('connect.invite.start'.tr()),
                         ),
-                        if (_failed) ...[
-                          const SizedBox(height: 12),
-                          Text(_failKey.tr(), key: const Key('inviteFailed'), textAlign: TextAlign.center, style: const TextStyle(color: ConnectStyle.danger, fontSize: 13)),
-                        ],
+                      if (_failed) ...[
+                        const SizedBox(height: 12),
+                        Text(_failKey.tr(), key: const Key('inviteFailed'), textAlign: TextAlign.center, style: TextStyle(color: p.danger, fontSize: 14)),
                       ],
-                    ),
-            ),
+                      const SizedBox(height: 14),
+                      Text('connect.invite.next_time'.tr(), textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: p.muted)),
+                    ],
+                  ),
           ),
         ),
       ),
