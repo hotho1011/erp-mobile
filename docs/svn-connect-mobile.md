@@ -173,3 +173,4 @@ Tái dùng NGUYÊN lớp cuộc gọi nội bộ (CallController, LiveKit, chuô
 - Thẻ cuộc gọi (`kind: call`) trong hội thoại Connect hiện như chat nội bộ, có "Gọi lại". Nhóm khách: không gọi thật (hợp đồng), giữ nút họp bằng link cho nhân viên.
 - Tab Cuộc gọi của khách: nhật ký lưu trên máy (`ConnectCallLog`, ghi khi `call.state` kết thúc), bấm mở lại hội thoại. Máy chủ chưa có API lịch sử cuộc gọi cho khách.
 - Chưa kiểm trên máy thật (không build). Ghi âm tin nhắn thoại trong chat: chưa có (chat nội bộ cũng chưa có bộ ghi; cần thêm plugin native).
+- Đầu khung chat Connect (khách và nhân viên, 1-1): luôn có Gọi thoại + Gọi video khi máy chủ bật gọi (`calls/config.enabled`); Tìm tin và Nhắc hẹn gom vào menu "⋯" (`ChatThreadScreen.toolsInMenu`, chat nội bộ không đổi). Nhóm khách: không gọi thật, nhân viên có nút họp bằng link ở cùng chỗ.

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:power_quality_analysis/core/i18n/app_i18n.dart';
 import 'package:power_quality_analysis/features/auth/presentation/providers/auth_provider.dart';
+import 'package:power_quality_analysis/features/call/presentation/call_service.dart';
 import 'package:power_quality_analysis/features/chat/presentation/providers/chat_provider.dart';
 import 'package:power_quality_analysis/features/connect/call/connect_call_log.dart';
 import 'package:power_quality_analysis/features/connect/presentation/auth/customer_entry_screen.dart';
@@ -60,6 +61,10 @@ void main() {
       final tag = '${w.toInt()}${dark ? '_dark' : ''}';
       testWidgets('ảnh màn $tag', (tester) async {
         await setUpConnectEnv();
+        // Ảnh giống máy thật: đổ bóng mờ (test mặc định vẽ bóng thành viền đặc).
+        debugDisableShadows = false;
+        // Máy chủ bật gọi (`calls/config.enabled`): nút gọi hiện như thực tế.
+        final calls = attachFakeCalls(me: 'cust-1');
         final h = w >= 768 ? 1024.0 : 760.0;
         await setScreen(tester, width: w, height: h);
         Future<void> shot(String name) async {
@@ -95,7 +100,8 @@ void main() {
         await tester.tap(find.text('Công ty Demo'));
         await shot('k5_chat');
 
-        // NHÂN VIÊN A: tab Khách hàng.
+        // NHÂN VIÊN A: tab Khách hàng (phiên cuộc gọi của nhân viên).
+        CallService.instance.debugUseController(calls, customer: false);
         final staff = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage', 'connect.invite.manage'});
         await tester.pumpWidget(_app(auth: staff, home: const Scaffold(body: ConnectInboxView()), dark: dark));
         await shot('nA_khach_hang');
@@ -103,6 +109,11 @@ void main() {
         await settle(tester);
         await tester.tap(find.byKey(const Key('inbox_conv-group')));
         await shot('nA2_chat_cho_nhan');
+        // Chat khách 1-1 của nhân viên: nút gọi + dải trạng thái.
+        await tester.pumpWidget(_app(auth: staff, home: const Scaffold(body: ConnectInboxView()), dark: dark));
+        await settle(tester);
+        await tester.tap(find.byKey(const Key('inbox_conv-direct')));
+        await shot('nA3_chat_dang_xu_ly');
         // NHÂN VIÊN B: Mời khách.
         await tester.pumpWidget(_app(auth: staff, home: const Scaffold(body: ConnectInboxView()), dark: dark));
         await settle(tester);
@@ -116,6 +127,7 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await shot('nC_qr');
         expect(find.byType(ConnectInviteQrScreen), findsOneWidget);
+        debugDisableShadows = true; // trả lại trước khi test kiểm biến vẽ
       }, skip: !_enabled);
     }
   }

@@ -9,6 +9,10 @@ import 'package:power_quality_analysis/features/auth/presentation/providers/auth
 import 'package:power_quality_analysis/features/chat/presentation/providers/chat_provider.dart';
 import 'package:power_quality_analysis/features/connect/data/connect_services.dart';
 import 'package:power_quality_analysis/features/connect/data/mock/mock_connect_backend.dart';
+import 'package:power_quality_analysis/features/call/domain/call_api.dart';
+import 'package:power_quality_analysis/features/call/domain/call_controller.dart';
+import 'package:power_quality_analysis/features/call/domain/call_models.dart';
+import 'package:power_quality_analysis/features/call/presentation/call_service.dart';
 import 'package:power_quality_analysis/features/connect/call/connect_call_log.dart';
 import 'package:power_quality_analysis/features/connect/domain/connect_models.dart';
 import 'package:power_quality_analysis/features/connect/presentation/auth/connect_qr_scanner.dart';
@@ -156,4 +160,22 @@ Future<void> settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 60));
   }
+}
+
+class _NoCallApi implements CallApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Gắn một bộ điều khiển cuộc gọi giả vào `CallService` (không socket/push): [enabled] = máy chủ `calls/config.enabled`.
+/// Tự gỡ khi test xong.
+CallController attachFakeCalls({required String me, bool customer = true, bool enabled = true}) {
+  final c = CallController(me: me, api: _NoCallApi(), createRoom: (_) => throw UnimplementedError());
+  c.setConfig(CallConfig(enabled: enabled, maxParticipants: 2));
+  CallService.instance.debugUseController(c, customer: customer);
+  addTearDown(() {
+    CallService.instance.debugUseController(null);
+    c.dispose();
+  });
+  return c;
 }

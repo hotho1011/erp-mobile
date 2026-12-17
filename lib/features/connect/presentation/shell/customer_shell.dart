@@ -7,6 +7,7 @@ import '../../../../core/i18n/app_i18n.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../chat/presentation/screens/chat_thread_screen.dart';
 import '../../../notifications/data/services/push_notification_service.dart';
+import '../../call/connect_call_buttons.dart';
 import '../../data/connect_chat_mapper.dart';
 import '../../data/connect_push_registrar.dart';
 import '../../data/connect_services.dart';
@@ -40,8 +41,8 @@ class CustomerShell extends StatefulWidget {
   /// Số vỏ khách đang dựng (màn bắt đầu dùng để quay về vỏ có sẵn thay vì dựng vỏ mới).
   static int mounted = 0;
 
-  /// Nút gọi trên đầu khung chat (gắn lúc khởi động khi có gọi với nhân viên).
-  static CustomerCallActions? callActions;
+  /// Nút gọi thoại/video trên đầu khung chat (mặc định nút gọi Connect; ẩn khi máy chủ tắt gọi). Thay được khi test.
+  static CustomerCallActions? callActions = customerCallActions;
 
   @override
   State<CustomerShell> createState() => _CustomerShellState();
@@ -297,6 +298,7 @@ Future<void> openCustomerThread(BuildContext context, CustomerThread t) async {
         title: title,
         subtitle: subtitle,
         backend: backend,
+        toolsInMenu: true,
         trailingActions: CustomerShell.callActions?.call(ctx, t) ?? const [],
       ),
     ),

@@ -15,7 +15,9 @@ import 'package:power_quality_analysis/features/connect/domain/connect_links.dar
 import 'package:power_quality_analysis/features/connect/domain/connect_models.dart';
 import 'package:power_quality_analysis/features/connect/presentation/auth/customer_entry_screen.dart';
 import 'package:power_quality_analysis/features/connect/presentation/auth/invite_start_screen.dart';
+import 'package:power_quality_analysis/features/call/presentation/call_service.dart';
 import 'package:power_quality_analysis/features/connect/presentation/connect_list_tile.dart';
+import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_inbox_view.dart';
 import 'package:power_quality_analysis/features/connect/presentation/shell/customer_calls_tab.dart';
 import 'package:power_quality_analysis/features/connect/presentation/shell/customer_shell.dart';
 import 'package:power_quality_analysis/services/deep_link_service.dart';
@@ -359,5 +361,59 @@ void main() {
     );
     expect(connectPreviewText(c, selfId: 'me', alwaysSender: true), 'Hồ Thọ: Em gửi anh báo giá ạ');
     expect(connectPreviewText(c, selfId: 's'), 'Bạn: Em gửi anh báo giá ạ');
+  });
+
+  group('nút gọi ở đầu khung chat Connect', () {
+    testWidgets('khách, chat 1-1: máy chủ bật gọi -> luôn có Gọi thoại + Gọi video trên đầu; Tìm / Nhắc hẹn nằm trong menu ⋯', (tester) async {
+      await setScreen(tester, width: 320, height: 760);
+      attachFakeCalls(me: 'cust-1');
+      final auth = TestAuth();
+      await auth.addWalletSession(kTestSession);
+      await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
+      await settle(tester);
+      await tester.tap(find.text('Công ty Demo'));
+      await settle(tester, frames: 10);
+      expect(find.byKey(const Key('connectCallAudio')), findsOneWidget);
+      expect(find.byKey(const Key('connectCallVideo')), findsOneWidget);
+      expect(find.byIcon(Icons.search_rounded), findsNothing, reason: 'Tìm đã vào menu');
+      expect(find.byIcon(Icons.alarm_rounded), findsNothing, reason: 'Nhắc hẹn đã vào menu');
+      expect(find.text('Nguyễn Văn An'), findsWidgets, reason: 'tên nhân viên vẫn đủ chỗ ở 320px');
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('chatToolsMenu')));
+      await settle(tester);
+      expect(find.byKey(const Key('chatToolsSearch')), findsOneWidget);
+    });
+
+    testWidgets('máy chủ tắt gọi (calls/config.enabled = false) thì ẩn nút gọi; nhóm khách không có gọi thật', (tester) async {
+      await setScreen(tester, width: 390, height: 760);
+      attachFakeCalls(me: 'cust-1', enabled: false);
+      final auth = TestAuth();
+      await auth.addWalletSession(kTestSession);
+      await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
+      await settle(tester);
+      await tester.tap(find.text('Công ty Demo'));
+      await settle(tester, frames: 10);
+      expect(find.byKey(const Key('connectCallAudio')), findsNothing);
+      Navigator.of(tester.element(find.byKey(const Key('chatToolsMenu')))).pop();
+      await settle(tester);
+      CallService.instance.controller.value!.setConfig(const CallConfig(enabled: true, maxParticipants: 2));
+      await tester.tap(find.text('Nhóm dự án ABC'));
+      await settle(tester, frames: 10);
+      expect(find.byKey(const Key('connectCallAudio')), findsNothing, reason: 'nhóm: hợp đồng chưa gọi được');
+    });
+
+    testWidgets('nhân viên, chat khách 1-1: có Gọi thoại + Gọi video; phiên khách không thấy nút của nhân viên', (tester) async {
+      await setScreen(tester, width: 320, height: 760);
+      attachFakeCalls(me: 'staff-1', customer: false);
+      final auth = TestAuth(staff: true, grants: {'connect.inbox.view', 'connect.inbox.manage'});
+      await tester.pumpWidget(wrapApp(auth: auth, home: const Scaffold(body: ConnectInboxView())));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('inbox_conv-direct')));
+      await settle(tester, frames: 10);
+      expect(find.byKey(const Key('connectCallAudio')), findsOneWidget);
+      expect(find.byKey(const Key('connectCallVideo')), findsOneWidget);
+      expect(find.byKey(const Key('caseBanner')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

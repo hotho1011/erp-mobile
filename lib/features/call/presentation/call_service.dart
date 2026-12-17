@@ -142,7 +142,16 @@ class CallService with WidgetsBindingObserver {
   CallBinding? _binding;
 
   /// Phiên đang gắn là của KHÁCH.
-  bool get isCustomer => _binding?.isCustomer == true;
+  bool get isCustomer => _debugCustomer ?? (_binding?.isCustomer == true);
+
+  bool? _debugCustomer;
+
+  /// Test / ảnh chụp: gắn sẵn một bộ điều khiển (không socket, không push) cho phía khách hoặc nhân viên. `null` để gỡ.
+  @visibleForTesting
+  void debugUseController(CallController? c, {bool customer = false}) {
+    controller.value = c;
+    _debugCustomer = c == null ? null : customer;
+  }
 
   CallApi get _api => _binding?.api ?? CallApiClient();
 
