@@ -101,6 +101,28 @@ List<String> nasUploadSummary({required int total, required int existing, requir
   ];
 }
 
+/// Thứ tự hiện thư mục chia sẻ: "Thư mục của tôi" đứng đầu, còn lại giữ thứ tự máy chủ.
+List<NasShare> nasOrderedShares(Iterable<NasShare> shares) {
+  final list = shares.toList();
+  return [...list.where((s) => s.personal), ...list.where((s) => !s.personal)];
+}
+
+/// Thư mục chia sẻ mở sẵn mặc định: thư mục chia sẻ đầu tiên KHÔNG phải thư mục cá nhân (chỉ có thư mục cá nhân thì lấy nó).
+NasShare? nasDefaultShare(Iterable<NasShare> shares) {
+  NasShare? personal;
+  for (final s in shares) {
+    if (!s.personal) return s;
+    personal ??= s;
+  }
+  return personal;
+}
+
+/// Mở "Thư mục của tôi" mà NAS chưa có thư mục cá nhân (`NAS_NOT_FOUND`): báo nhẹ, không phải lỗi.
+bool nasIsHomeMissing(NasShare share, String? errorCode) => share.personal && errorCode == 'NAS_NOT_FOUND';
+
+/// Nút Xoá theo `listing.canDelete` của máy chủ (trong thư mục của mình là true dù không có quyền xoá Kho NAS); không xoá từ kết quả tìm.
+bool nasCanDelete(NasListing? listing, {required bool inSearch}) => !inSearch && (listing?.canDelete ?? false);
+
 enum NasLinkOutcomeKind {
   /// Vào thư mục chia sẻ [NasLinkOutcome.share], thư mục [NasLinkOutcome.folder]; có [NasLinkOutcome.entry] thì bôi sáng tệp đó.
   open,
@@ -141,6 +163,10 @@ NasLinkOutcome nasLinkOutcome(NasLinkPreview? preview, NasOverview overview, {St
     }
   }
   if (preview != null && preview.status == 'missing') {
+    // Không kèm `share` (vd. chưa có thư mục cá nhân): chỉ hiện lời máy chủ, KHÔNG mở thư mục cha.
+    if ((preview.share ?? '').isEmpty) {
+      return NasLinkOutcome(NasLinkOutcomeKind.notice, message: preview.message ?? 'Tệp hoặc thư mục này không còn ở vị trí cũ.');
+    }
     final share = shareOf(preview.share);
     if (share != null) {
       return NasLinkOutcome(

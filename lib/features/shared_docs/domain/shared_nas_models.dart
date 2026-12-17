@@ -1,17 +1,24 @@
 /// Kho NAS (web `NasView`): thư mục chia sẻ của NAS công ty hiện trong ERP, đọc ghi trực tiếp trên NAS. Quyền theo cấu hình NAS ở web
 /// (tài khoản NAS ghép với người dùng, nhóm, luật từng thư mục); điện thoại chỉ hiện đúng những gì máy chủ trả về.
+/// Thư mục chia sẻ ẢO "Thư mục của tôi" (máy chủ trỏ tới `/homes/<tài khoản NAS của người xem>`).
+const String nasHomeShare = 'home';
+
 class NasShare {
   final String name;
   final String label;
 
   /// `read` hoặc `write` (quyền cao nhất người này có trên thư mục chia sẻ).
   final String access;
-  const NasShare(this.name, this.label, this.access);
+
+  /// Thư mục cá nhân của người xem (`SharedNasShare.personal`).
+  final bool personal;
+  const NasShare(this.name, this.label, this.access, {this.personal = false});
 
   factory NasShare.fromJson(Map<String, dynamic> j) => NasShare(
         j['name']?.toString() ?? '',
         (j['label']?.toString().isNotEmpty ?? false) ? j['label'].toString() : (j['name']?.toString() ?? ''),
         j['access']?.toString() ?? 'read',
+        personal: j['personal'] == true || j['name']?.toString() == nasHomeShare,
       );
 }
 
@@ -80,7 +87,11 @@ class NasListing {
     required this.entries,
     required this.total,
     required this.offset,
+    this.homeFolder,
   });
+
+  /// Thư mục cá nhân thật trên NAS (`homes/<tài khoản>`) khi đang xem share `home`; null ở thư mục chia sẻ thường.
+  final String? homeFolder;
 
   bool get hasMore => offset + entries.length < total;
 
@@ -91,6 +102,7 @@ class NasListing {
         canDelete: j['canDelete'] == true,
         total: (j['total'] as num?)?.toInt() ?? 0,
         offset: (j['offset'] as num?)?.toInt() ?? 0,
+        homeFolder: (j['homeFolder']?.toString().isNotEmpty ?? false) ? j['homeFolder'].toString() : null,
         entries: [
           for (final e in (j['entries'] is List ? j['entries'] as List : const []))
             if (e is Map) NasEntry.fromJson(Map<String, dynamic>.from(e)),

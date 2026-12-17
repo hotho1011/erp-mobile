@@ -39,6 +39,9 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
   bool _loading = false;
   bool _loadingMore = false;
   String? _listError;
+
+  /// Báo nhẹ thay cho danh sách (vd. chưa có thư mục cá nhân trên NAS).
+  String? _listNotice;
   int _listSeq = 0;
 
   final _search = TextEditingController();
@@ -132,6 +135,7 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
     final seq = ++_listSeq;
     setState(() {
       _listError = null;
+      _listNotice = null;
       if (more) {
         _loadingMore = true;
       } else {
@@ -157,7 +161,13 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
       });
     } catch (e) {
       if (!mounted || seq != _listSeq) return;
-      if (more) {
+      if (!more && nasIsHomeMissing(share, e is SharedApiException ? e.code : null)) {
+        // Chưa có thư mục cá nhân trên NAS: báo nhẹ, không phải lỗi đỏ.
+        setState(() {
+          _listNotice = _msg(e, 'Bạn chưa có thư mục cá nhân trên NAS.');
+          _listing = null;
+        });
+      } else if (more) {
         _toast(_msg(e, 'Không đọc được thư mục trên NAS.'), error: true);
       } else {
         setState(() {
@@ -315,6 +325,7 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
     _path = '';
     _listing = null;
     _listError = null;
+    _listNotice = null;
     _loading = false;
     _loadingMore = false;
     _clearSearchState();
@@ -550,13 +561,17 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
         ),
       );
 
-  Widget _notice(String text, {bool error = false, VoidCallback? retry}) => RefreshIndicator(
+  Widget _notice(String text, {bool error = false, VoidCallback? retry, String? detail}) => RefreshIndicator(
         onRefresh: _boot,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(24), children: [
           const SizedBox(height: 60),
           Icon(error ? Icons.error_outline : Icons.folder_off_outlined, size: 42, color: error ? const Color(0xFFB91C1C) : AppColors.slate400),
           const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(color: error ? const Color(0xFFB91C1C) : AppColors.slate600, fontSize: 14)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: error ? const Color(0xFFB91C1C) : AppColors.slate600, fontSize: 14, fontWeight: detail == null ? FontWeight.w400 : FontWeight.w700)),
+          if (detail != null) ...[
+            const SizedBox(height: 6),
+            Text(detail, key: const Key('nasNoticeDetail'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.slate500, fontSize: 13)),
+          ],
           if (retry != null) Center(child: TextButton(onPressed: retry, child: const Text('Thử lại'))),
         ]),
       );
@@ -567,7 +582,9 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
     if (_bootError != null && overview == null) return _notice(_bootError!, error: true, retry: _boot);
     if (overview == null) return const SizedBox.shrink();
     if (!overview.enabled) return _notice('Kho NAS chưa được bật cho công ty của bạn.');
-    if (overview.account == null || overview.account!.isEmpty) return _notice('Tài khoản của bạn chưa được ghép với tài khoản NAS. Liên hệ quản trị.');
+    if (overview.account == null || overview.account!.isEmpty) {
+      return _notice('Chưa liên kết tài khoản NAS', detail: 'Quản trị ghép tài khoản NAS cho bạn ở Dung lượng → Kết nối NAS.');
+    }
     if (overview.shares.isEmpty) return _notice('Bạn chưa được cấp quyền thư mục nào trên NAS.');
     if (_share == null) return _shareList(overview);
     return _browser();
@@ -576,13 +593,14 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
   Widget _shareList(NasOverview overview) => RefreshIndicator(
         onRefresh: _boot,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 12, 14, 24), children: [
-          for (final s in overview.shares)
+          for (final s in nasOrderedShares(overview.shares))
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               elevation: 0,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.slate200)),
               child: ListTile(
-                leading: const Icon(Icons.dns_rounded, color: Color(0xFF2563EB), size: 30),
+                key: Key('nasShare_${s.name}'),
+                leading: Icon(s.personal ? Icons.home_rounded : Icons.dns_rounded, color: s.personal ? const Color(0xFF0D9488) : const Color(0xFF2563EB), size: 30),
                 title: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: Text(s.access == 'write' ? 'Được ghi' : 'Chỉ đọc', style: const TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right),
@@ -670,7 +688,16 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 100),
             children: [
-              if (error != null) ...[
+              if (!inSearch && _listNotice != null && !busyList)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 50, horizontal: 12),
+                  child: Column(children: [
+                    const Icon(Icons.home_outlined, size: 40, color: AppColors.slate400),
+                    const SizedBox(height: 10),
+                    Text(_listNotice!, key: const Key('nasListNotice'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.slate600, fontSize: 14)),
+                  ]),
+                )
+              else if (error != null) ...[
                 Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(error, style: const TextStyle(color: Color(0xFFB91C1C)))),
                 TextButton(onPressed: inSearch ? _runSearch : _load, child: const Text('Thử lại')),
               ] else if (busyList)
@@ -731,7 +758,7 @@ class _SharedNasScreenState extends State<SharedNasScreen> {
 
   Widget _entryTile(NasEntry e, NasListing? listing, bool inSearch) {
     final canWrite = (listing?.canWrite ?? false) && !inSearch;
-    final canDelete = canWrite && (listing?.canDelete ?? false);
+    final canDelete = nasCanDelete(listing, inSearch: inSearch);
     final canDownload = !e.isDir && _canDownload;
     final parent = nasParentOf(e.path);
     final meta = [
