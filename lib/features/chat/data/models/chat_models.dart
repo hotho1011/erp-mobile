@@ -468,6 +468,9 @@ class ChatReplyPreview {
 /// "Tin nhắn đã được thu hồi".
 const String kChatAutoDeletedText = 'Tin đã tự xoá';
 
+/// Tin bị quản trị gỡ (ERP Connect, kiểm duyệt): dòng kiểu tin thu hồi với câu này (web `CONNECT_MODERATED_TEXT`).
+const String kChatModeratedText = 'Tin nhắn đã bị gỡ';
+
 class ChatMessage {
   final String id;
   final String conversationId;

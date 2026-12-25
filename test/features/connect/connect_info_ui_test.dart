@@ -13,7 +13,16 @@ import 'package:power_quality_analysis/features/connect/presentation/inbox/conne
 import 'package:power_quality_analysis/features/connect/presentation/inbox/connect_settings_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:power_quality_analysis/features/connect/domain/connect_repositories.dart';
+
 import 'connect_test_support.dart';
+
+/// Danh bạ không có quyền kiểm duyệt (`capabilities.canModerate` false).
+class _NoModerate extends MockConnectDirectoryRepository {
+  _NoModerate(super.backend);
+  @override
+  ConnectDirectoryCaps get caps => const ConnectDirectoryCaps(moderate: false);
+}
 
 /// Màn thông tin của chat khách (phía nhân viên) dựng bằng đúng khối giao diện "Thông tin hội thoại" của chat nội bộ (`chat_info_kit`):
 /// phần đầu + nút nhanh, mục thu gọn, Ảnh/Video - Tệp - Liên kết (mở màn chung của chat nội bộ, ảnh mở bằng màn xem ảnh chat nội bộ),
@@ -36,7 +45,7 @@ void main() {
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
   }
 
-  Future<void> openDetail(WidgetTester tester, String conv, {bool withChat = true, bool canManage = true}) async {
+  Future<void> openDetail(WidgetTester tester, String conv, {bool withChat = true, bool canManage = true, ConnectCustomerDirectoryRepository? directory}) async {
     await setScreen(tester, width: 400, height: 1000);
     mockClipboard(tester);
     final s = ConnectServices.instance;
@@ -47,7 +56,7 @@ void main() {
         item: item,
         inbox: s.inbox,
         canManage: canManage,
-        directory: s.directory,
+        directory: directory ?? s.directory,
         chat: withChat ? s.staffChat : null,
         selfId: MockConnectBackend.staffId,
         onOpenConversation: (_) async {},
@@ -165,22 +174,38 @@ void main() {
     expect(find.byType(ConnectInboxDetail), findsNothing, reason: 'đóng màn thông tin rồi mở nhóm mới');
   });
 
-  testWidgets('Chặn khách: hỏi lại rồi PUT trạng thái; dòng phụ thành "Đã chặn", nút thành Bỏ chặn', (tester) async {
+  testWidgets('Khoá tài khoản (kiểm duyệt): bắt nhập lý do rồi PUT trạng thái kèm lý do; dòng phụ "Đã khoá", nút thành Mở khoá (cũng hỏi lý do)', (tester) async {
     await openDetail(tester, 'conv-direct');
     await tapKey(tester, 'blockCustomer');
-    expect(find.text('Chặn khách này?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('confirmBlock')));
+    expect(find.byKey(const Key('moderationReason')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('moderationConfirm')));
     await settle(tester);
-    expect(backend.shares.last, ('cust-1', 'status:blocked'));
-    expect(find.text('Khách hàng · Đã chặn'), findsOneWidget);
-    expect(find.text('Bỏ chặn khách'), findsOneWidget);
+    expect(find.byKey(const Key('moderationReason')), findsOneWidget, reason: 'thiếu lý do thì không gửi');
+    await tester.enterText(find.byKey(const Key('moderationReason')), 'Gửi nội dung vi phạm');
+    await tester.tap(find.byKey(const Key('moderationConfirm')));
+    await settle(tester);
+    expect(backend.shares.last, ('cust-1', 'status:blocked:Gửi nội dung vi phạm'));
+    expect(find.text('Khách hàng · Đã khoá'), findsOneWidget);
+    expect(find.text('Mở khoá'), findsOneWidget);
     await tapKey(tester, 'blockCustomer');
-    expect(backend.shares.last, ('cust-1', 'status:active'), reason: 'bỏ chặn không cần hỏi lại');
+    await tester.enterText(find.byKey(const Key('moderationReason')), 'Đã xác minh');
+    await tester.tap(find.byKey(const Key('moderationConfirm')));
+    await settle(tester);
+    expect(backend.shares.last, ('cust-1', 'status:active:Đã xác minh'));
   });
 
-  testWidgets('không có quyền quản lý: không có nút chặn, không đổi được trạng thái', (tester) async {
-    await openDetail(tester, 'conv-direct', canManage: false);
+  testWidgets('Nhật ký truy cập (kiểm duyệt): mở danh sách thời gian, sự kiện, thiết bị, IP của khách', (tester) async {
+    await openDetail(tester, 'conv-direct');
+    await tapKey(tester, 'accessLog');
+    expect(find.byKey(const Key('accessLogList')), findsOneWidget);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.textContaining('203.0.113.5'), findsOneWidget);
+  });
+
+  testWidgets('không có quyền kiểm duyệt: không có nút khoá / nhật ký truy cập', (tester) async {
+    await openDetail(tester, 'conv-direct', canManage: false, directory: _NoModerate(backend));
     expect(find.byKey(const Key('blockCustomer')), findsNothing);
+    expect(find.byKey(const Key('accessLog')), findsNothing);
     expect(find.byKey(const Key('noteField')), findsNothing);
     expect(tester.widget<ChoiceChip>(find.byKey(const Key('status_pending'))).onSelected, isNull);
   });

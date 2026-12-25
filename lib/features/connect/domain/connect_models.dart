@@ -423,6 +423,7 @@ class ConnectMessage {
     this.call,
     this.expiresAt,
     this.autoDeleted = false,
+    this.moderated = false,
     this.saved = false,
     this.senderName,
     this.systemEvent,
@@ -434,6 +435,9 @@ class ConnectMessage {
 
   /// Tin đã quá hạn tự xoá: phía nhân viên còn dòng "Tin đã tự xoá" (không nội dung/tệp), phía khách bị ẩn hẳn.
   final bool autoDeleted;
+
+  /// Tin bị quản trị gỡ (kiểm duyệt, `moderated: true` kèm `isDeleted`): mọi phía thấy "Tin nhắn đã bị gỡ".
+  final bool moderated;
 
   /// Người xem đã lưu tin này ("⭐ Lưu tin nhắn", máy chủ trả `saved: true`).
   final bool saved;
@@ -498,6 +502,7 @@ class ConnectMessage {
     call: call,
     expiresAt: expiresAt,
     autoDeleted: autoDeleted,
+    moderated: moderated,
     saved: saved ?? this.saved,
     senderName: senderName,
     systemEvent: systemEvent,

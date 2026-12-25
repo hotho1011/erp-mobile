@@ -541,13 +541,29 @@ void main() {
       erp.reply('POST /api/platform/v1/connect/customers/cu9/link', {'code': 'NEW', 'path': '/abc/moi/NEW'});
       expect(await dir.resendLink('cu9'), 'https://connect.svndts.com/abc/moi/NEW');
 
-      // Chặn / bỏ chặn khách: PUT customers/:id/status.
+      // Khoá / mở khoá khách (kiểm duyệt): PUT customers/:id/status kèm lý do.
       erp.reply('PUT /api/platform/v1/connect/customers/cu9/status', null, status: 204);
-      await dir.setCustomerBlocked('cu9', true);
+      await dir.setCustomerBlocked('cu9', true, reason: 'Vi phạm quy định');
       expect(erp.requests.last.method, 'PUT');
-      expect(erp.requests.last.body, {'status': 'blocked'});
-      await dir.setCustomerBlocked('cu9', false);
-      expect(erp.requests.last.body, {'status': 'active'});
+      expect(erp.requests.last.body, {'status': 'blocked', 'reason': 'Vi phạm quy định'});
+      await dir.setCustomerBlocked('cu9', false, reason: 'Đã xác minh');
+      expect(erp.requests.last.body, {'status': 'active', 'reason': 'Đã xác minh'});
+
+      // Gỡ tin của khách + nhật ký truy cập.
+      erp.reply('POST /api/platform/v1/connect/moderation/messages/m9', null, status: 204);
+      await dir.removeCustomerMessage('m9', reason: 'Lừa đảo');
+      expect(erp.requests.last.method, 'POST');
+      expect(erp.requests.last.body, {'reason': 'Lừa đảo'});
+      erp.reply('GET /api/platform/v1/connect/moderation/access-log', {
+        'entries': [
+          {'id': 'a1', 'at': '2026-12-25T02:30:00Z', 'event': 'login', 'device': 'Android · ứng dụng', 'platform': 'android', 'ip': '203.0.113.5'},
+        ],
+        'truncated': false,
+        'retentionMonths': 24,
+      });
+      final log = await dir.accessLog('cu9');
+      expect((log.single.event, log.single.ip), ('login', '203.0.113.5'));
+      expect(erp.requests.last.uri.queryParameters, {'customerId': 'cu9', 'limit': '100'});
     });
 
     test('Zalo mời tự động: bật theo canSendZalo; POST customers/:id/zalo-invite trả sent', () async {

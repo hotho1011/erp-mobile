@@ -734,6 +734,10 @@
       "kind": "shared"
     },
     {
+      "id": "connect.access-log",
+      "kind": "shared"
+    },
+    {
       "id": "connect.action.call-link",
       "kind": "shared"
     },
@@ -1047,6 +1051,18 @@
     },
     {
       "id": "connect.member.transfer-owner",
+      "kind": "shared"
+    },
+    {
+      "id": "connect.moderate.lock",
+      "kind": "shared"
+    },
+    {
+      "id": "connect.moderate.remove",
+      "kind": "shared"
+    },
+    {
+      "id": "connect.moderate.unlock",
       "kind": "shared"
     },
     {

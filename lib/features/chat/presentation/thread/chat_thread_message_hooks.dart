@@ -4,7 +4,7 @@ import '../../data/models/chat_models.dart';
 
 /// Một mục thêm vào menu nhấn giữ / "⋯" của tin (vd. "⚡ Biến thành…" của kênh khách ERP Connect, mẫu màn 15).
 class ChatMessageExtraAction {
-  const ChatMessageExtraAction({required this.title, required this.onTap, this.leading, this.icon, this.key});
+  const ChatMessageExtraAction({required this.title, required this.onTap, this.leading, this.icon, this.key, this.slot, this.danger = false});
 
   final String title;
   final VoidCallback onTap;
@@ -13,6 +13,12 @@ class ChatMessageExtraAction {
   final String? leading;
   final IconData? icon;
   final Key? key;
+
+  /// Vị trí icon web gán được (`MobileIconSlots`); chưa gán thì vẽ [icon].
+  final String? slot;
+
+  /// Mục nguy hiểm (chữ đỏ, như "Thu hồi với mọi người").
+  final bool danger;
 }
 
 /// Chỗ cắm TUỲ CHỌN của một nguồn chat (`ChatThreadBackend`) cho từng TIN trong khung chat dùng chung — kênh khách phía nhân viên dùng để

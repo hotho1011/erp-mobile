@@ -59,7 +59,18 @@ ChatMessage _autoDeletedToChat(ConnectMessage m) => ChatMessage(
   updatedAt: _iso(m.updatedAt ?? m.createdAt),
 );
 
-ChatMessage connectMessageToChat(ConnectMessage m) => m.autoDeleted ? _autoDeletedToChat(m) : ChatMessage(
+/// Tin bị quản trị gỡ: như tin thu hồi nhưng câu "Tin nhắn đã bị gỡ".
+ChatMessage _moderatedToChat(ConnectMessage m) => ChatMessage(
+  id: m.id,
+  conversationId: m.conversationId,
+  senderId: m.senderId,
+  body: kChatModeratedText,
+  isDeleted: true,
+  createdAt: _iso(m.createdAt),
+  updatedAt: _iso(m.updatedAt ?? m.createdAt),
+);
+
+ChatMessage connectMessageToChat(ConnectMessage m) => m.autoDeleted ? _autoDeletedToChat(m) : m.moderated ? _moderatedToChat(m) : ChatMessage(
   id: m.id,
   conversationId: m.conversationId,
   senderId: m.senderId,

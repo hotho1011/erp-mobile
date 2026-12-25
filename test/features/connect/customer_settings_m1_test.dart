@@ -45,7 +45,8 @@ class _FakeGateway implements ConnectAccountGateway {
     account: api.profile,
     privacy: api.privacy,
     companies: const [ConnectAccountCompany(tenantCode: 'demo', tenantName: 'Công ty Demo', myCompanyName: 'Cty Minh Phát')],
-    terms: termsOutdated ? const ConnectAccountTerms(version: '2026-12-23', title: 'T', body: 'B', acceptedVersion: '2026-01-01') : null,
+    // Thoả thuận theo API giả: đồng ý ở màn chặn thì lần tải sau đã là bản hiện hành.
+    terms: termsOutdated ? api.termsValue : null,
   );
 
   @override
@@ -284,10 +285,35 @@ void main() {
       await auth.addWalletSession(kTestSession);
       await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
       await settle(tester, frames: 10);
+      if (termsOutdated) {
+        // Thoả thuận chưa đồng ý (Luật BVDLCN 2025): màn chặn hiện trước, đồng ý mới vào.
+        expect(find.byKey(const Key('termsGate')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('termsGateAgree')));
+        await settle(tester, frames: 10);
+        expect(api.termsValue.accepted, isTrue);
+        expect(find.byKey(const Key('termsGate')), findsNothing);
+      }
       await tester.tap(find.byKey(const Key('customerTab_settings')));
       await settle(tester);
       return (api, gw, auth);
     }
+
+    testWidgets('thoả thuận chưa đồng ý: "Không đồng ý" ở màn chặn = đăng xuất', (tester) async {
+      await setUpConnectEnv();
+      final api = MockConnectSettingsApi();
+      ConnectSettingsApis.debugOverride = api;
+      final gw = _FakeGateway(api, termsOutdated: true);
+      ConnectAccountGateways.current = gw;
+      await setScreen(tester, width: 390, height: 1000);
+      final auth = TestAuth();
+      await auth.addWalletSession(kTestSession);
+      await tester.pumpWidget(wrapApp(auth: auth, home: const CustomerShell()));
+      await settle(tester, frames: 10);
+      await tester.tap(find.byKey(const Key('termsGateDecline')));
+      await settle(tester, frames: 10);
+      expect(gw.logouts, 1);
+      expect(api.termsValue.accepted, isFalse);
+    });
 
     testWidgets('màn 8: đủ mục theo mẫu + sơ đồ; tên, "Cty … · số"; thoả thuận mới có dấu "!"; Đăng xuất', (tester) async {
       final (_, gw, auth) = await openSettings(tester, termsOutdated: true);
@@ -307,7 +333,8 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.descendant(of: find.byKey(const Key('cxSet_terms')), matching: find.text('!')), findsOneWidget);
+      // Đã đồng ý ở màn chặn: không còn dấu "!".
+      expect(find.descendant(of: find.byKey(const Key('cxSet_terms')), matching: find.text('!')), findsNothing);
       await tester.ensureVisible(find.byKey(const Key('logoutButton')));
       await tester.tap(find.byKey(const Key('logoutButton')));
       await settle(tester);

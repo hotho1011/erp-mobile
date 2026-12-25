@@ -3,16 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../chat/data/models/chat_models.dart';
+import '../../../../core/i18n/app_i18n.dart';
+import '../../../chat/presentation/thread/chat_thread_backend.dart';
 import '../../../chat/presentation/thread/chat_thread_message_hooks.dart';
 import '../../../maintenance/presentation/screens/maintenance_occurrence_detail_screen.dart';
 import '../../../notifications/data/services/notification_router.dart';
 import '../../data/connect_chat_mapper.dart';
+import '../../data/api/connect_http.dart' show ConnectApiException;
 import '../../data/connect_work_api.dart';
 import '../../domain/connect_models.dart';
+import '../../domain/connect_repositories.dart';
 import '../../domain/connect_work.dart';
 import '../connect_icon_names.dart';
 import '../chat/connect_chat_thread_backend.dart';
+import '../inbox/connect_moderation.dart';
 import 'connect_work_flow.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:power_quality_analysis/core/theme/web_theme/mobile_icon_slots.dart';
 import 'connect_work_style.dart';
 
 /// Mở một bản ghi tạo từ chat (chip dưới tin, mục Hồ sơ ERP): có chat phiếu khác hội thoại đang mở → mở chat phiếu; sự cố → chi tiết phiếu
@@ -50,6 +57,7 @@ class ConnectStaffWorkThreadBackend extends ConnectChatThreadBackend with ChatTh
     super.initialConversation,
     super.erp,
     this.onOpenConversation,
+    this.directory,
   }) : _initialParticipants = List.of(participants) {
     ConnectWork.linksVersion.addListener(_reloadLinks);
     unawaited(_init());
@@ -57,6 +65,10 @@ class ConnectStaffWorkThreadBackend extends ConnectChatThreadBackend with ChatTh
 
   /// Mở một hội thoại khác (chat phiếu vừa tạo / chip phiếu).
   final Future<void> Function(String conversationId)? onOpenConversation;
+
+  /// Danh bạ khách (quyền kiểm duyệt `caps.moderate`): có thì tin của KHÁCH có mục "Gỡ tin" (bắt nhập lý do).
+  final ConnectCustomerDirectoryRepository? directory;
+  ChatThreadListener? _listener;
 
   final List<ConnectParticipant> _initialParticipants;
   final ValueNotifier<int> _work = ValueNotifier<int>(0);
@@ -72,6 +84,10 @@ class ConnectStaffWorkThreadBackend extends ConnectChatThreadBackend with ChatTh
   static const int maxJumpPages = 12;
 
   Future<void> _init() async {
+    final dir = directory;
+    if (dir != null) {
+      unawaited(dir.refreshCaps().then((_) => _bump()).catchError((Object _) {}));
+    }
     final caps = await ConnectWork.capabilities();
     if (_disposed) return;
     _caps = caps;
@@ -165,16 +181,57 @@ class ConnectStaffWorkThreadBackend extends ConnectChatThreadBackend with ChatTh
   }
 
   @override
+  VoidCallback subscribe(ChatThreadListener listener) {
+    _listener = listener;
+    final off = super.subscribe(listener);
+    return () {
+      if (identical(_listener, listener)) _listener = null;
+      off();
+    };
+  }
+
+  /// Có thể gỡ tin này không: người xem có quyền kiểm duyệt, tin của KHÁCH, chưa xoá, không phải tin hệ thống / thẻ cuộc gọi.
+  bool canModerate(ChatMessage m) =>
+      directory?.caps.moderate == true && _fromCustomer(m) && !m.isDeleted && m.kind != 'system' && m.kind != 'call';
+
+  /// "Gỡ tin": hỏi lý do rồi gỡ; xong thì tải lại khung. Lỗi thì báo ngắn câu của máy chủ.
+  Future<void> moderate(BuildContext context, ChatMessage message) async {
+    final dir = directory;
+    if (dir == null) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final reason = await showConnectReasonDialog(context, title: 'connect.inbox.moderate.remove'.tr(), confirm: 'connect.inbox.moderate.remove'.tr());
+    if (reason == null) return;
+    try {
+      await dir.removeCustomerMessage(message.id, reason: reason);
+      _listener?.onChanged(ChatThreadSignal(ChatThreadChange.reload, messageId: message.id));
+      messenger?.showSnackBar(SnackBar(content: Text('connect.inbox.moderate.removed'.tr()), behavior: SnackBarBehavior.floating));
+    } catch (e) {
+      final text = e is ConnectApiException && (e.message ?? '').isNotEmpty ? e.message! : 'connect.inbox.error'.tr();
+      messenger?.showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+    }
+  }
+
+  @override
   List<ChatMessageExtraAction> extraMessageActions(BuildContext context, ChatMessage message) {
     final caps = _caps;
-    if (caps == null || !caps.anyAllowed || !_isText(message) || message.isDeleted) return const [];
+    final work = caps != null && caps.anyAllowed && _isText(message) && !message.isDeleted;
     return [
-      ChatMessageExtraAction(
-        key: const Key('workMenuItem'),
-        leading: '⚡',
-        title: 'Biến thành…',
-        onTap: () => openWork(context, messageId: message.id, suggested: suggestionFor(message)),
-      ),
+      if (work)
+        ChatMessageExtraAction(
+          key: const Key('workMenuItem'),
+          leading: '⚡',
+          title: 'Biến thành…',
+          onTap: () => openWork(context, messageId: message.id, suggested: suggestionFor(message)),
+        ),
+      if (canModerate(message))
+        ChatMessageExtraAction(
+          key: const Key('moderateMenuItem'),
+          slot: MobileIconSlots.connectModerateRemove,
+          icon: LucideIcons.messageSquareX,
+          danger: true,
+          title: 'connect.inbox.moderate.remove'.tr(),
+          onTap: () => unawaited(moderate(context, message)),
+        ),
     ];
   }
 

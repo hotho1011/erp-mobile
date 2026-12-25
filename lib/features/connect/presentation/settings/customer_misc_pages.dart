@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/i18n/app_i18n.dart';
@@ -11,6 +10,8 @@ import '../../data/connect_services.dart';
 import '../../domain/connect_account_models.dart';
 import '../../domain/connect_models.dart';
 import '../customer/cx_theme.dart';
+import '../connect_terms_view.dart';
+import 'customer_security_pages.dart' show CustomerDeleteAccountPage;
 import 'customer_settings_tab.dart';
 import 'cx_page.dart';
 
@@ -345,11 +346,20 @@ class _CustomerTermsPageState extends State<CustomerTermsPage> {
         if (t == null && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: Cx.accentStrong))),
         if (t != null) ...[
           Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(t.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cx.text))),
-          MarkdownBody(data: t.body, selectable: true, styleSheet: MarkdownStyleSheet(p: const TextStyle(color: Cx.text, height: 1.45, fontSize: 14))),
+          SelectionArea(child: ConnectTermsBody(body: t.body, color: Cx.text)),
           const SizedBox(height: 12),
-          if (t.accepted)
-            CxStatus(ok: 'connect.account.terms.accepted'.tr(args: {'v': t.version}))
-          else ...[
+          if (t.accepted) ...[
+            CxStatus(ok: 'connect.account.terms.accepted'.tr(args: {'v': t.version})),
+            const SizedBox(height: 8),
+            // Rút lại đồng ý = yêu cầu xoá tài khoản (luồng Xoá tài khoản sẵn có).
+            CxButton(
+              'connect.account.terms.withdraw'.tr(),
+              key: const Key('cxTermsWithdraw'),
+              outline: true,
+              danger: true,
+              onPressed: () => openCustomerSettingsPage<void>(context, const CustomerDeleteAccountPage()),
+            ),
+          ] else ...[
             CxNote('connect.account.terms.new'.tr()),
             CxButton('connect.account.terms.accept'.tr(args: {'v': t.version}), key: const Key('cxTermsAccept'), busy: _busy, onPressed: _accept),
           ],

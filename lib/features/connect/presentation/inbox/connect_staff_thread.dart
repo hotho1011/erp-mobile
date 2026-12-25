@@ -69,6 +69,8 @@ Future<void> openConnectStaffThread(
   // Kênh khách phía nhân viên + "⚡ Biến thành…" (tự ẩn khi không có quyền `connect.work.create`).
   backend = ConnectStaffWorkThreadBackend(
     onOpenConversation: open,
+    // Kiểm duyệt: tin của khách có "Gỡ tin" khi có quyền `connect.moderate`.
+    directory: services.directory,
     repository: chatRepo,
     conversationId: c.id,
     title: c.displayTitle,

@@ -769,6 +769,8 @@ void showChatMessageActionSheet(
                       key: a.key,
                       icon: a.icon ?? LucideIcons.zap,
                       leading: a.leading,
+                      slot: a.slot,
+                      color: a.danger ? WebPalette.danger600Xb91c1c : null,
                       title: a.title,
                       onTap: () {
                         Navigator.pop(ctx);

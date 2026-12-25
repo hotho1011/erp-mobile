@@ -1107,7 +1107,7 @@ class ApiConnectInviteRepository implements ConnectInviteRepository {
 class ApiConnectDirectoryRepository implements ConnectCustomerDirectoryRepository {
   ApiConnectDirectoryRepository(this.api);
   final StaffConnectApi api;
-  ConnectDirectoryCaps _caps = const ConnectDirectoryCaps(create: false, message: false, share: false, group: false, transfer: false, zalo: false);
+  ConnectDirectoryCaps _caps = const ConnectDirectoryCaps(create: false, message: false, share: false, group: false, transfer: false, zalo: false, moderate: false);
 
   @override
   ConnectDirectoryCaps get caps => _caps;
@@ -1126,9 +1126,10 @@ class ApiConnectDirectoryRepository implements ConnectCustomerDirectoryRepositor
         transfer: manage,
         zalo: on && c['canSendZalo'] == true,
         configure: on && c['canConfigure'] == true,
+        moderate: on && c['canModerate'] == true,
       );
     } on ConnectApiException {
-      _caps = const ConnectDirectoryCaps(create: false, message: false, share: false, group: false, transfer: false, zalo: false);
+      _caps = const ConnectDirectoryCaps(create: false, message: false, share: false, group: false, transfer: false, zalo: false, moderate: false);
     }
   }
 
@@ -1201,8 +1202,17 @@ class ApiConnectDirectoryRepository implements ConnectCustomerDirectoryRepositor
       api.call('PUT', 'customers/${_id(customerId)}/share-level', data: {'level': level.name});
 
   @override
-  Future<void> setCustomerBlocked(String customerId, bool blocked) =>
-      api.call('PUT', 'customers/${_id(customerId)}/status', data: {'status': blocked ? 'blocked' : 'active'});
+  Future<void> setCustomerBlocked(String customerId, bool blocked, {String reason = ''}) =>
+      api.call('PUT', 'customers/${_id(customerId)}/status', data: {'status': blocked ? 'blocked' : 'active', 'reason': reason});
+
+  @override
+  Future<void> removeCustomerMessage(String messageId, {required String reason}) => api.call('POST', 'moderation/messages/${_id(messageId)}', data: {'reason': reason});
+
+  @override
+  Future<List<ConnectAccessLogEntry>> accessLog(String customerId, {int limit = 100}) async {
+    final j = asMap(await api.call('GET', 'moderation/access-log', query: {'customerId': customerId, 'limit': '$limit'}));
+    return [for (final e in asList(j['entries'])) ConnectAccessLogEntry.fromJson(asMap(e))];
+  }
 
   @override
   Future<ConnectCustomerAccess> access(String customerId) async => parseCustomerAccess(await api.call('GET', 'customers/${_id(customerId)}/access'));

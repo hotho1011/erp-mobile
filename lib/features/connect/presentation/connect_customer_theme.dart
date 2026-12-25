@@ -4,9 +4,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/i18n/app_i18n.dart';
 import '../../../core/theme/web_theme/connect_customer_palette.dart';
+import '../data/api/connect_http.dart' show ConnectApiException;
 import '../domain/connect_account.dart';
 import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
 
+import 'connect_terms_view.dart';
 import 'customer/cx_brand.dart';
 
 /// Màu của các màn TÀI KHOẢN khách (mời, đăng ký, đăng nhập để liên kết, nhận tài khoản, mở khoá) kiểu ERP. Trỏ sang bảng màu phía khách
@@ -257,7 +259,7 @@ Future<void> showConnectTermsSheet(BuildContext context, ConnectAccountTerms ter
         children: [
           Text(terms.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ConnectCustomerTheme.text)),
           const SizedBox(height: 12),
-          Text(terms.body, style: ConnectCustomerTheme.body),
+          ConnectTermsBody(body: terms.body, color: ConnectCustomerTheme.text),
           const SizedBox(height: 12),
           Text('connect.account.auth.terms_version'.tr(args: {'v': terms.version}), style: ConnectCustomerTheme.mutedStyle),
         ],
@@ -355,6 +357,14 @@ String? connectNewPasswordProblem({required String password, required String con
   return null;
 }
 
+/// Doanh nghiệp đã khoá tài khoản khách (403 `company_blocked`, kiểm duyệt): câu ngắn của máy chủ ("Tài khoản đã bị khoá"); lỗi khác: null.
+String? connectCompanyBlockedText(Object error) {
+  final fallback = 'connect.account.auth.company_blocked'.tr();
+  if (error is ConnectAccountException && error.error == ConnectAccountError.companyBlocked) return (error.message ?? '').isNotEmpty ? error.message! : fallback;
+  if (error is ConnectApiException && error.code == 'company_blocked') return (error.message ?? '').isNotEmpty ? error.message! : fallback;
+  return null;
+}
+
 /// Câu lỗi cho người dùng (đã dịch).
 String connectAccountErrorText(Object error) {
   if (error is! ConnectAccountException) return 'connect.login.error.unavailable'.tr();
@@ -365,7 +375,8 @@ String connectAccountErrorText(Object error) {
     ConnectAccountError.companyAlreadyLinked => 'connect.account.auth.company_linked'.tr(),
     ConnectAccountError.accountAlreadyLinked => 'connect.account.auth.account_linked'.tr(),
     ConnectAccountError.currentPasswordRequired => 'connect.account.password.error_current_required'.tr(),
-    ConnectAccountError.companyBlocked => 'connect.account.auth.company_blocked'.tr(),
+    // Máy chủ báo ngắn "Tài khoản đã bị khoá" (doanh nghiệp khoá khách) — dùng đúng câu đó.
+    ConnectAccountError.companyBlocked => (error.message ?? '').isNotEmpty ? error.message! : 'connect.account.auth.company_blocked'.tr(),
     ConnectAccountError.inviteInvalid => 'connect.invite.invalid_hint'.tr(),
     ConnectAccountError.invalid => (error.message ?? '').isNotEmpty ? error.message! : 'connect.login.error.invalid'.tr(),
     ConnectAccountError.rateLimited => 'connect.login.error.rate'.tr(),

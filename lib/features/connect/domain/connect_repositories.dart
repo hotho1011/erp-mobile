@@ -288,7 +288,10 @@ abstract class ConnectInviteRepository {
 /// Các thao tác cần quyền tương ứng; giao diện ẩn nút khi `canShare`/quyền không có. KHÔNG bao giờ dùng cho phía khách.
 /// Thao tác danh bạ khách mà nguồn hỗ trợ (bản API thật bật dần theo hợp đồng backend; giao diện ẩn nút chưa có).
 class ConnectDirectoryCaps {
-  const ConnectDirectoryCaps({this.create = true, this.message = true, this.share = true, this.group = true, this.transfer = true, this.zalo = true, this.configure = false});
+  const ConnectDirectoryCaps({this.create = true, this.message = true, this.share = true, this.group = true, this.transfer = true, this.zalo = true, this.configure = false, this.moderate = true});
+
+  /// Kiểm duyệt (`capabilities.canModerate`, quyền `connect.moderate`): gỡ tin khách, khoá / mở khoá tài khoản khách, xem nhật ký truy cập.
+  final bool moderate;
 
   /// Quản trị công ty: chỉnh cấu hình Khách hàng (`capabilities.canConfigure`).
   final bool configure;
@@ -337,8 +340,14 @@ abstract class ConnectCustomerDirectoryRepository {
 
   Future<void> setShareLevel(String customerId, ConnectShareLevel level);
 
-  /// Chặn / bỏ chặn khách (`PUT customers/:id/status`): khách bị chặn không nhắn được cho doanh nghiệp.
-  Future<void> setCustomerBlocked(String customerId, bool blocked);
+  /// Khoá / mở khoá tài khoản khách (`PUT customers/:id/status`, quyền kiểm duyệt, [reason] bắt buộc ≥ 3 ký tự): khách bị khoá không vào / nhắn được.
+  Future<void> setCustomerBlocked(String customerId, bool blocked, {String reason = ''});
+
+  /// Gỡ một tin của khách (`POST moderation/messages/:id`, quyền kiểm duyệt): mọi người thấy "Tin nhắn đã bị gỡ"; bản gốc vào nhật ký kiểm duyệt.
+  Future<void> removeCustomerMessage(String messageId, {required String reason});
+
+  /// Nhật ký truy cập của một khách ở doanh nghiệp (`GET moderation/access-log?customerId=`), mới trước.
+  Future<List<ConnectAccessLogEntry>> accessLog(String customerId, {int limit = 100});
 
   /// "Nhắn riêng" từ nhóm khi cùng nhóm với khách (cần `connect.customer.message` hoặc trong phạm vi).
   Future<String> messagePrivately(String customerId);
@@ -354,4 +363,26 @@ abstract class ConnectCustomerDirectoryRepository {
 
   /// "Cấp lại link vào" (`POST customers/:id/reentry-link`): khách đã vào mất phiên/đổi máy; [sendZalo] gửi luôn qua Zalo OA tới số của khách.
   Future<ConnectReentryLink> reentryLink(String customerId, {bool sendZalo = false});
+}
+
+/// Một dòng nhật ký truy cập của khách (`ConnectAccessLogEntry`): đăng nhập / đăng xuất / hết phiên / thu hồi phiên, thiết bị, IP.
+class ConnectAccessLogEntry {
+  const ConnectAccessLogEntry({required this.id, required this.at, required this.event, this.device = '', this.platform = '', this.ip});
+  final String id;
+  final DateTime at;
+
+  /// `login` | `logout` | `expired` | `revoked`.
+  final String event;
+  final String device;
+  final String platform;
+  final String? ip;
+
+  factory ConnectAccessLogEntry.fromJson(Map<String, dynamic> j) => ConnectAccessLogEntry(
+    id: '${j['id'] ?? ''}',
+    at: DateTime.tryParse('${j['at'] ?? ''}')?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0),
+    event: '${j['event'] ?? ''}',
+    device: '${j['device'] ?? ''}',
+    platform: '${j['platform'] ?? ''}',
+    ip: j['ip'] is String && (j['ip'] as String).isNotEmpty ? j['ip'] as String : null,
+  );
 }

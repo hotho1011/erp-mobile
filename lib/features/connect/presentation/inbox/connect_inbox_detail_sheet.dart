@@ -6,6 +6,7 @@ import '../../../chat/presentation/widgets/components/chat_info_kit.dart';
 import '../../call/connect_goi_hop_api.dart';
 import '../../call/connect_staff_goi_hop.dart';
 import '../../domain/connect_models.dart';
+import '../../data/api/connect_http.dart';
 import '../../domain/connect_repositories.dart';
 import '../chat/connect_conversation_info_parts.dart';
 import '../chat/connect_conversation_menu.dart';
@@ -16,6 +17,7 @@ import '../connect_style.dart';
 import '../crm/connect_erp_profile_section.dart';
 import '../work/connect_work_ticket_section.dart';
 import 'connect_inbox_view.dart' show connectStatusLabel;
+import 'connect_moderation.dart';
 import 'connect_staff_actions.dart';
 import 'connect_staff_widgets.dart';
 import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
@@ -309,37 +311,30 @@ class _ConnectInboxDetailState extends State<ConnectInboxDetail> {
     }
   }
 
-  /// Chặn cần xác nhận (khách không nhắn được nữa); bỏ chặn thì làm ngay.
+  /// Khoá / mở khoá tài khoản khách (kiểm duyệt): cả hai bắt nhập lý do; khoá thì máy chủ thu hồi mọi phiên của khách ở doanh nghiệp.
   Future<void> _toggleBlock(ConnectCustomerInfo customer) async {
     final block = !_blocked;
-    if (block) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('connect.inbox.info.block_title'.tr()),
-          content: Text('connect.inbox.info.block_body'.tr()),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('connect.common.cancel'.tr())),
-            ElevatedButton(
-              key: const Key('confirmBlock'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('connect.inbox.info.block'.tr()),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-    }
+    final reason = await showConnectReasonDialog(
+      context,
+      title: block ? 'connect.inbox.moderate.lock'.tr() : 'connect.inbox.moderate.unlock'.tr(),
+      confirm: block ? 'connect.inbox.moderate.lock_btn'.tr() : 'connect.inbox.moderate.unlock'.tr(),
+      danger: block,
+      icon: block ? BrandSlotIcon.lucide(MobileIconSlots.connectProfileBlock, LucideIcons.ban, size: 26, color: WebPalette.danger500) : null,
+    );
+    if (reason == null || !mounted) return;
     try {
-      await widget.directory!.setCustomerBlocked(customer.id, block);
+      await widget.directory!.setCustomerBlocked(customer.id, block, reason: reason);
       if (!mounted) return;
       setState(() { _blocked = block; _error = null; });
       widget.onChanged?.call();
-    } catch (_) {
-      if (mounted) setState(() => _error = 'connect.inbox.error'.tr());
+    } catch (e) {
+      if (mounted) setState(() => _error = e is ConnectApiException && (e.message ?? '').isNotEmpty ? e.message : 'connect.inbox.error'.tr());
     }
   }
+
+  Future<void> _openAccessLog(ConnectCustomerInfo customer) => Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => ConnectAccessLogScreen(directory: widget.directory!, customerId: customer.id, customerName: customer.displayName)),
+  );
 
   Future<void> _openGroupMembers() async {
     final chat = widget.chat;
@@ -593,17 +588,24 @@ class _ConnectInboxDetailState extends State<ConnectInboxDetail> {
           ),
         ],
 
-        // Vùng nguy hiểm: chặn / bỏ chặn khách (1-1, người quản lý hộp thư).
-        if (customer != null && widget.canManage && dir != null) ...[
+        // Kiểm duyệt (1-1, quyền `connect.moderate`): nhật ký truy cập, khoá / mở khoá tài khoản khách (bắt nhập lý do).
+        if (customer != null && dir != null && dir.caps.moderate) ...[
           const SizedBox(height: 18),
           ChatInfoCard(
             children: [
               ChatInfoTile(
+                key: const Key('accessLog'),
+                slot: MobileIconSlots.connectAccessLog,
+                icon: LucideIcons.history,
+                title: 'connect.inbox.moderate.access_log'.tr(),
+                onTap: () => _openAccessLog(customer),
+              ),
+              ChatInfoTile(
                 key: const Key('blockCustomer'),
-                slot: MobileIconSlots.connectProfileBlock,
-                icon: LucideIcons.ban,
-                title: _blocked ? 'connect.inbox.info.unblock'.tr() : 'connect.inbox.info.block'.tr(),
-                isDanger: true,
+                slot: _blocked ? MobileIconSlots.connectModerateUnlock : MobileIconSlots.connectModerateLock,
+                icon: _blocked ? LucideIcons.lockOpen : LucideIcons.lock,
+                title: _blocked ? 'connect.inbox.moderate.unlock'.tr() : 'connect.inbox.moderate.lock'.tr(),
+                isDanger: !_blocked,
                 showChevron: false,
                 onTap: () => _toggleBlock(customer),
               ),

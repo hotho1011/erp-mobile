@@ -15,7 +15,7 @@ String chatRecallWindowText(int windowMinutes) {
 
 /// Một mục phụ của menu (tải xuống, chia sẻ tệp, nhắc về tin này).
 class ChatMenuExtraItem {
-  const ChatMenuExtraItem({required this.key, required this.icon, required this.label, required this.onTap, this.widgetKey});
+  const ChatMenuExtraItem({required this.key, required this.icon, required this.label, required this.onTap, this.widgetKey, this.danger = false, this.lucide});
   final String key;
   final String icon;
   final String label;
@@ -23,6 +23,12 @@ class ChatMenuExtraItem {
 
   /// Khoá widget riêng của mục (vd. mục "Biến thành…" của M5 cần `Key('workMenuItem')`); null thì dùng `Key('msgMenu-$key')`.
   final Key? widgetKey;
+
+  /// Chữ đỏ (mục nguy hiểm).
+  final bool danger;
+
+  /// Icon Lucide theo vị trí icon (`slot`, mặc định); có thì thay cho [icon] chữ.
+  final (String, IconData)? lucide;
 }
 
 /// Các mục của menu nhấn giữ theo mẫu màn 12 (kênh khách ERP Connect). Mục nào có hàm (khác null) thì hiện.
@@ -121,7 +127,7 @@ Future<void> showChatExtendedMessageMenu(BuildContext context, ChatExtendedMenuI
         if (items.onMarkUnread != null) row('unread', '✔', 'Đánh dấu chưa đọc', items.onMarkUnread),
         if (items.onCopy != null) row('copy', '⧉', 'Sao chép', items.onCopy),
         if (items.onEdit != null) row('edit', '✎', 'Sửa tin', items.onEdit),
-        for (final e in items.extras) row(e.key, e.icon, e.label, e.onTap, widgetKey: e.widgetKey),
+        for (final e in items.extras) row(e.key, e.icon, e.label, e.onTap, widgetKey: e.widgetKey, danger: e.danger, lucide: e.lucide),
         if (items.onHide != null) row('hide', '🗑', 'Xoá với tôi', items.onHide, danger: true),
         if (items.onRecall != null)
           row('recall', '🗑', 'Thu hồi với mọi người', items.onRecall, danger: true, disabled: !items.recallable, note: items.recallable ? null : 'Quá hạn'),

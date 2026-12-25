@@ -236,6 +236,24 @@ void main() {
       expect(find.byKey(const Key('workMenuItem')), findsNothing);
       expect(find.text('Trả lời'), findsOneWidget);
     });
+
+    testWidgets('kiểm duyệt: tin của KHÁCH có "Gỡ tin" (bắt nhập lý do); tin của nhân viên không có', (tester) async {
+      await openThread(tester, height: 1400);
+      await tester.tap(find.byKey(const Key('msgMore-m2')));
+      await settle(tester);
+      expect(find.byKey(const Key('moderateMenuItem')), findsNothing, reason: 'tin của nhân viên');
+      await tester.tapAt(const Offset(5, 5));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('msgMore-m1')));
+      await settle(tester);
+      expect(find.byKey(const Key('moderateMenuItem')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('moderateMenuItem')));
+      await settle(tester);
+      await tester.enterText(find.byKey(const Key('moderationReason')), 'Lừa đảo');
+      await tester.tap(find.byKey(const Key('moderationConfirm')));
+      await settle(tester);
+      expect(backend.shares.last, ('m1', 'moderate:Lừa đảo'));
+    });
   });
 
   group('Form khác', () {

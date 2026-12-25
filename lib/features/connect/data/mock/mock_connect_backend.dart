@@ -1713,7 +1713,17 @@ class MockConnectDirectoryRepository implements ConnectCustomerDirectoryReposito
   Future<void> setShareLevel(String customerId, ConnectShareLevel level) => backend.run('dir.shareLevel', () => backend.shares.add((customerId, 'level:${level.name}')));
 
   @override
-  Future<void> setCustomerBlocked(String customerId, bool blocked) => backend.run('dir.block', () => backend.shares.add((customerId, blocked ? 'status:blocked' : 'status:active')));
+  Future<void> setCustomerBlocked(String customerId, bool blocked, {String reason = ''}) =>
+      backend.run('dir.block', () => backend.shares.add((customerId, blocked ? 'status:blocked:$reason' : 'status:active:$reason')));
+
+  @override
+  Future<void> removeCustomerMessage(String messageId, {required String reason}) => backend.run('dir.moderate', () => backend.shares.add((messageId, 'moderate:$reason')));
+
+  @override
+  Future<List<ConnectAccessLogEntry>> accessLog(String customerId, {int limit = 100}) => backend.run('dir.accessLog', () => [
+    ConnectAccessLogEntry(id: 'al1', at: DateTime(2026, 12, 25, 9, 30), event: 'login', device: 'Android · ứng dụng', platform: 'android', ip: '203.0.113.5'),
+    ConnectAccessLogEntry(id: 'al2', at: DateTime(2026, 12, 24, 18, 5), event: 'logout', device: 'Windows · Chrome', platform: 'web', ip: '198.51.100.7'),
+  ]);
 
   @override
   Future<String> messagePrivately(String customerId) => messageCustomer(customerId);

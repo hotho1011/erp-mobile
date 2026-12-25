@@ -15,6 +15,7 @@ import '../../call/connect_meetings_screen.dart';
 import '../../data/account/connect_account_gateway.dart';
 import '../../data/account/connect_device_prefs.dart';
 import '../../data/account/connect_media_autosave.dart';
+import '../../data/account/connect_settings_api.dart';
 import '../../data/connect_brand_themes.dart';
 import '../../data/connect_chat_mapper.dart';
 import '../../data/connect_crm_services.dart';
@@ -32,11 +33,13 @@ import '../auth/invite_start_screen.dart';
 import '../chat/connect_chat_thread_backend.dart';
 import '../chat/connect_direct_info_screen.dart';
 import '../chat/connect_saved_messages.dart';
+import '../connect_customer_theme.dart' show connectCompanyBlockedText;
 import '../connect_list_tile.dart';
 import '../crm/connect_erp_chat_binding.dart';
 import '../crm/customer_orders_tab.dart';
 import '../customer/cx_theme.dart';
 import '../settings/customer_settings_tab.dart';
+import '../settings/customer_terms_gate.dart';
 import 'connect_device_approval.dart';
 import 'customer_chat_tab.dart';
 import 'customer_contacts_tab.dart';
@@ -89,6 +92,7 @@ class _CustomerShellState extends State<CustomerShell> {
   bool _opening = false;
   ConnectAccountMe? _account;
   List<ConnectAccountCompany> _accountCompanies = const [];
+  bool _termsGateOpen = false;
 
   ConnectAccountGateway get _gateway => ConnectAccountGateways.current;
 
@@ -196,7 +200,26 @@ class _CustomerShellState extends State<CustomerShell> {
       if (me != null && me.account.language != context.read<AppI18n>().locale.languageCode) {
         unawaited(context.read<AppI18n>().setLocale(Locale(me.account.language)));
       }
+      final terms = me?.terms;
+      if (me != null && me.termsOutdated && terms != null) unawaited(_termsGate(terms));
     } catch (_) {}
+  }
+
+  /// Thoả thuận đổi phiên bản / chưa từng đồng ý (Luật BVDLCN 2025): chặn bằng màn Thoả thuận; "Không đồng ý" = đăng xuất.
+  Future<void> _termsGate(ConnectAccountTerms terms) async {
+    if (_termsGateOpen || !mounted) return;
+    _termsGateOpen = true;
+    try {
+      final agreed = await showConnectTermsGate(
+        context,
+        terms: terms,
+        accept: (version) => ConnectSettingsApis.current.acceptTerms(version),
+        decline: _logout,
+      );
+      if (agreed && mounted) await _loadAccount();
+    } finally {
+      _termsGateOpen = false;
+    }
   }
 
   Future<void> _registerPush() async {
@@ -300,9 +323,11 @@ class _CustomerShellState extends State<CustomerShell> {
       try {
         final session = await _gateway.exchange(tenantCode);
         await _auth.addWalletSession(session, activate: true);
-      } catch (_) {
+      } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('connect.shell.open_company_failed'.tr())));
+          // Bị doanh nghiệp khoá: "Tài khoản đã bị khoá" (câu máy chủ); lỗi khác: câu chung.
+          final text = connectCompanyBlockedText(e) ?? 'connect.shell.open_company_failed'.tr();
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
           setState(() => _openingTenant = null);
         }
         return;
@@ -364,9 +389,12 @@ class _CustomerShellState extends State<CustomerShell> {
           name: s.tenantName,
           logoUrl: s.logoUrl ?? byCode[s.tenantCode]?.logoUrl,
           unread: unread[s.tenantCode] ?? byCode[s.tenantCode]?.unread ?? 0,
-          preview: latest[s.tenantCode] == null
-              ? (byCode[s.tenantCode]?.lastMessagePreview ?? '')
-              : connectPreviewText(latest[s.tenantCode]!.conversation, selfId: s.accountId, alwaysSender: true),
+          // Doanh nghiệp đã khoá tài khoản khách (kiểm duyệt): báo ngắn thay cho tin cuối.
+          preview: byCode[s.tenantCode]?.status == 'blocked'
+              ? 'connect.account.auth.company_blocked'.tr()
+              : latest[s.tenantCode] == null
+                  ? (byCode[s.tenantCode]?.lastMessagePreview ?? '')
+                  : connectPreviewText(latest[s.tenantCode]!.conversation, selfId: s.accountId, alwaysSender: true),
           at: latest[s.tenantCode]?.conversation.lastMessageAt ?? byCode[s.tenantCode]?.lastMessageAt,
           accent: _accentOf(s.tenantCode, byCode[s.tenantCode]?.accent),
         ),
