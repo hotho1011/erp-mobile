@@ -13,6 +13,8 @@ import '../../../../procedure/data/models/procedure_models.dart';
 import '../../../../notifications/presentation/providers/notification_provider.dart';
 import '../../../../../core/theme/colors.dart';
 import '../../../../assistant/presentation/screens/assistant_chat_screen.dart';
+import '../../../../assistant/presentation/widgets/assistant_identity_builder.dart';
+import '../../../../assistant/presentation/widgets/assistant_message_view.dart' show AssistantAvatar;
 import '../../../../notifications/presentation/screens/notification_center_screen.dart';
 import '../../../../attendance/presentation/screens/attendance_screen.dart';
 import '../../../../hrm/presentation/screens/hrm_hub_screen.dart';
@@ -174,25 +176,30 @@ class HomeMobileDashboardView extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(5),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [WebPalette.info400X6366f1, WebPalette.info500],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+            // Nút Trợ lý AI: tên + ảnh do công ty đặt (chưa có ảnh thì icon chung).
+            AssistantIdentityBuilder(
+              builder: (context, assistant) => IconButton(
+                icon: assistant.avatarUrl != null
+                    ? const AssistantAvatar(size: 24)
+                    : Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [WebPalette.info400X6366f1, WebPalette.info500],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                        child: BrandSlotIcon.lucide(MobileIconSlots.headerAssistant, LucideIcons.sparkles, size: 14, color: Colors.white),
+                      ),
+                tooltip: assistant.name,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AssistantChatScreen()),
                 ),
-                child: BrandSlotIcon.lucide(MobileIconSlots.headerAssistant, LucideIcons.sparkles, size: 14, color: Colors.white),
+                visualDensity: VisualDensity.compact,
               ),
-              tooltip: 'home.mobile.ai_assistant'.tr(),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AssistantChatScreen()),
-              ),
-              visualDensity: VisualDensity.compact,
             ),
             Consumer<NotificationProvider>(
               builder: (context, noti, _) {
@@ -314,12 +321,14 @@ class HomeMobileDashboardView extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                _buildWelcomeActionButton(
-                  hero: hero,
-                  slot: MobileIconSlots.headerAssistant,
-                  icon: LucideIcons.sparkles,
-                  label: 'home.mobile.ai_assistant'.tr(),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AssistantChatScreen())),
+                AssistantIdentityBuilder(
+                  builder: (context, assistant) => _buildWelcomeActionButton(
+                    hero: hero,
+                    slot: MobileIconSlots.headerAssistant,
+                    icon: LucideIcons.sparkles,
+                    label: assistant.name,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AssistantChatScreen())),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 if (_canAttend(context)) ...[

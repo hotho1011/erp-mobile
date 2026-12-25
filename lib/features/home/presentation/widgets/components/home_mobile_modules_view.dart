@@ -51,6 +51,7 @@ import '../../../../../core/theme/web_theme/brand_slot_icons.dart';
 import '../../../../../core/theme/web_theme/mobile_icon_slots.dart';
 import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../../../assistant/data/services/assistant_identity.dart';
 
 class HomeMobileModulesView extends StatefulWidget {
   /// Modules of the signed-in user (the server filters the catalog by the user's roles).
@@ -82,6 +83,9 @@ class _HomeMobileModulesViewState extends State<HomeMobileModulesView> {
   @override
   void initState() {
     super.initState();
+    // Tên Trợ lý AI của công ty (ô ở mục Tiện ích).
+    AssistantIdentity.instance.addListener(_onAssistantChanged);
+    AssistantIdentity.instance.ensure();
     // Ô Tài chính hiện theo quyền (web `canOpenPage`): tải quyền một lần, đổi thì dựng lại.
     FinanceScope.instance.capabilities.addListener(_onFinanceCapsChanged);
     if (_modFinance) FinanceScope.instance.ensureCapabilities();
@@ -127,6 +131,10 @@ class _HomeMobileModulesViewState extends State<HomeMobileModulesView> {
     if (mounted) setState(() {});
   }
 
+  void _onAssistantChanged() {
+    if (mounted) setState(() {});
+  }
+
   /// Mục Tài chính theo quyền (web `canOpenPage`); chưa tải được quyền thì ẩn cả Dashboard.
   bool _financeVisible(FinancePage page) {
     if (!_modFinance) return false;
@@ -135,6 +143,7 @@ class _HomeMobileModulesViewState extends State<HomeMobileModulesView> {
 
   @override
   void dispose() {
+    AssistantIdentity.instance.removeListener(_onAssistantChanged);
     FinanceScope.instance.capabilities.removeListener(_onFinanceCapsChanged);
     CrmScope.instance.status.removeListener(_onCrmStatusChanged);
     ReportScope.instance.capabilities.removeListener(_onReportCapsChanged);
@@ -876,7 +885,7 @@ class _HomeMobileModulesViewState extends State<HomeMobileModulesView> {
               title: 'TIỆN ÍCH',
               items: [
                 {
-                  'title': 'Trợ lý AI Savina',
+                  'title': AssistantIdentity.instance.name,
                   'slot': MobileIconSlots.moduleAssistant,
                   'icon': LucideIcons.sparkles,
                   'imageAsset': 'assets/images/icons/module_assistant.png',

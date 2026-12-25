@@ -7,6 +7,10 @@ import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../../core/theme/web_theme/brand_slot_icons.dart';
 import '../../../../core/theme/web_theme/mobile_icon_slots.dart';
+import '../../../assistant/data/services/assistant_identity.dart';
+
+/// Tên phân hệ; riêng Trợ lý hiện tên công ty đặt (mặc định "ERP AI").
+String _moduleName(ModuleCatalogItem m) => m.key == 'assistant' ? AssistantIdentity.instance.name : m.name;
 
 class ModuleAppMetadata {
   final String code;
@@ -227,6 +231,9 @@ class _EnterpriseApplicationsScreenState extends State<EnterpriseApplicationsScr
   void initState() {
     super.initState();
     _loadCatalog();
+    AssistantIdentity.instance.ensure().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -327,7 +334,7 @@ class _EnterpriseApplicationsScreenState extends State<EnterpriseApplicationsScr
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              m.name,
+                              _moduleName(m),
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: WebPalette.neutral900),
                             ),
                           ],
@@ -872,7 +879,7 @@ class _EnterpriseApplicationsScreenState extends State<EnterpriseApplicationsScr
                       children: [
                         Expanded(
                           child: Text(
-                            m.name,
+                            _moduleName(m),
                             style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.bold,

@@ -15,10 +15,12 @@ import '../../data/services/assistant_service.dart';
 import '../../../notifications/data/services/notification_router.dart';
 import '../../../../core/utils/app_toast.dart';
 import 'assistant_chart.dart';
+import 'assistant_identity_builder.dart';
 import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Logo của Trợ lý (web `/chatbot.png` của savina-agent); chưa tải được thì hiện biểu tượng.
+/// Ảnh đại diện của Trợ lý AI: ảnh công ty đã tải lên (web Giao diện → Trợ lý AI); chưa có thì logo `/chatbot.png` của savina-agent;
+/// chưa tải được thì hiện biểu tượng.
 class AssistantAvatar extends StatelessWidget {
   final double size;
   const AssistantAvatar({super.key, this.size = 32});
@@ -34,15 +36,25 @@ class AssistantAvatar extends StatelessWidget {
       ),
       child: Icon(LucideIcons.sparkles, color: Colors.white, size: size * 0.55),
     );
-    return ClipOval(
-      child: Image.network(
-        '${AuthProvider.authBaseUrl}/modules/assistant/chatbot.png',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      ),
-    );
+    return AssistantIdentityBuilder(builder: (context, identity) {
+      final custom = identity.avatarUrl;
+      final cookies = AuthProvider.instance?.cookies;
+      final cachePx = (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 256);
+      return ClipOval(
+        child: Image.network(
+          custom ?? '${AuthProvider.authBaseUrl}/modules/assistant/chatbot.png',
+          key: ValueKey(custom ?? 'default'),
+          width: size,
+          height: size,
+          cacheWidth: custom == null ? null : cachePx,
+          cacheHeight: custom == null ? null : cachePx,
+          fit: BoxFit.cover,
+          headers: custom == null || cookies == null || cookies.isEmpty ? null : {'cookie': cookies},
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      );
+    });
   }
 }
 

@@ -14,6 +14,8 @@ import '../../../../../core/i18n/app_i18n.dart';
 import '../../../../../core/utils/user_resolver.dart';
 import '../../../../../core/theme/colors.dart';
 import '../../../../assistant/presentation/screens/assistant_chat_screen.dart';
+import '../../../../assistant/presentation/widgets/assistant_identity_builder.dart';
+import '../../../../assistant/presentation/widgets/assistant_message_view.dart' show AssistantAvatar;
 import '../../thread/chat_names.dart';
 import '../../thread/chat_conversation_order.dart';
 import '../../thread/chat_search_rank.dart';
@@ -649,18 +651,23 @@ class _ChatInternalViewState extends State<ChatInternalView> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [WebPalette.info400X6366f1, WebPalette.info500X4f46e5],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: BrandSlotIcon.lucide(MobileIconSlots.moduleAssistant, LucideIcons.sparkles, color: Colors.white, size: 22),
+            // Ảnh do công ty tải lên (web Giao diện → Trợ lý AI); chưa có thì icon chung.
+            AssistantIdentityBuilder(
+              builder: (context, assistant) => assistant.avatarUrl != null
+                  ? const AssistantAvatar(size: 44)
+                  : Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [WebPalette.info400X6366f1, WebPalette.info500X4f46e5],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: BrandSlotIcon.lucide(MobileIconSlots.moduleAssistant, LucideIcons.sparkles, color: Colors.white, size: 22),
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -669,12 +676,14 @@ class _ChatInternalViewState extends State<ChatInternalView> {
                 children: [
                   Row(
                     children: [
-                      const Flexible(
-                        child: Text(
-                          'Trợ lý AI',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: WebPalette.neutral900),
+                      Flexible(
+                        child: AssistantIdentityBuilder(
+                          builder: (context, assistant) => Text(
+                            assistant.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: WebPalette.neutral900),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),

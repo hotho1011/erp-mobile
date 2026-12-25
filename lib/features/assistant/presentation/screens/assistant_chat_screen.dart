@@ -11,6 +11,7 @@ import '../../data/models/assistant_models.dart';
 import '../../data/services/assistant_service.dart';
 import '../../../../core/utils/app_toast.dart';
 import '../widgets/assistant_form_card.dart';
+import '../widgets/assistant_identity_builder.dart';
 import '../widgets/assistant_insight_widgets.dart';
 import '../widgets/assistant_message_view.dart';
 import '../widgets/assistant_shortcut_bar.dart';
@@ -440,7 +441,10 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> with WidgetsB
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('assistant.title'.tr(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              AssistantIdentityBuilder(
+                builder: (context, assistant) => Text(assistant.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
               Text('assistant.subtitle'.tr(),
                   style: const TextStyle(fontSize: 11.5, color: WebPalette.neutral500X6b7280), overflow: TextOverflow.ellipsis),
             ],
