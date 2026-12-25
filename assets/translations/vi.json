@@ -13608,5 +13608,16 @@
   "auth.forgot.done": "Đã gửi mật khẩu mới tới email cá nhân",
   "auth.forgot.back_to_login": "Về đăng nhập",
   "auth.forgot.unsupported": "Chưa hỗ trợ trên máy chủ này",
-  "account.recovery.enter_code": "Nhập mã"
+  "account.recovery.enter_code": "Nhập mã",
+  "calendar.sync.title": "Đồng bộ lịch điện thoại",
+  "calendar.sync.scope_mine": "Của tôi",
+  "calendar.sync.scope_all": "Mọi người",
+  "calendar.sync.calendar": "Lịch",
+  "calendar.sync.status_syncing": "Đang đồng bộ…",
+  "calendar.sync.status_done": "Đã đồng bộ {time}",
+  "calendar.sync.status_error": "Đồng bộ chưa xong",
+  "calendar.sync.no_permission": "Chưa có quyền Lịch",
+  "calendar.sync.open_settings": "Mở Cài đặt",
+  "calendar.sync.no_calendar": "Máy chưa có lịch ghi được",
+  "calendar.sync.now": "Đồng bộ ngay"
 }

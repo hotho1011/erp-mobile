@@ -5,6 +5,7 @@ import '../domain/calendar_fleet_history.dart';
 import '../domain/calendar_fleet_request.dart';
 import '../domain/calendar_models.dart';
 import '../domain/calendar_pending.dart';
+import '../sync/calendar_sync_service.dart';
 
 class CalendarService {
   late final Dio _dio;
@@ -19,6 +20,9 @@ class CalendarService {
   }
 
   static const String _base = '/api/platform/v1/calendar';
+
+  /// Lịch vừa đổi trong app: cập nhật lịch đã đồng bộ sang điện thoại (nếu đang bật).
+  void _changed() => CalendarSyncService.instance.notifyRemoteChange();
 
   Map<String, dynamic> _unwrapMap(dynamic raw) {
     if (raw is Map<String, dynamic>) {
@@ -152,6 +156,7 @@ class CalendarService {
   Future<CalendarEvent> createEvent(Map<String, dynamic> payload) async {
     try {
       final res = await _dio.post('$_base/events', data: payload);
+      _changed();
       return CalendarEvent.fromJson(_unwrapMap(res.data));
     } on DioException catch (e) {
       _rethrowApiError(e);
@@ -161,6 +166,7 @@ class CalendarService {
   Future<CalendarEvent> updateEvent(String id, Map<String, dynamic> payload) async {
     try {
       final res = await _dio.put('$_base/events/$id', data: payload);
+      _changed();
       return CalendarEvent.fromJson(_unwrapMap(res.data));
     } on DioException catch (e) {
       _rethrowApiError(e);
@@ -175,6 +181,7 @@ class CalendarService {
             ? {'occurrenceStart': occurrenceStart}
             : null,
       );
+      _changed();
     } on DioException catch (e) {
       _rethrowApiError(e);
     }
@@ -183,6 +190,7 @@ class CalendarService {
   Future<void> respondEvent(String id, String response) async {
     try {
       await _dio.post('$_base/events/$id/respond', data: {'response': response});
+      _changed();
     } on DioException catch (e) {
       _rethrowApiError(e);
     }
@@ -294,6 +302,7 @@ class CalendarService {
   Future<CalendarFleetDispatch> createFleetDispatch(Map<String, dynamic> payload) async {
     try {
       final res = await _dio.post('$_base/fleet/dispatches', data: payload);
+      _changed();
       return CalendarFleetDispatch.fromJson(_unwrapMap(res.data));
     } on DioException catch (e) {
       _rethrowApiError(e);
@@ -303,6 +312,7 @@ class CalendarService {
   Future<List<CalendarFleetDispatch>> createFleetDispatchesBatch(Map<String, dynamic> payload) async {
     try {
       final res = await _dio.post('$_base/fleet/dispatches/batch', data: payload);
+      _changed();
       final list = _unwrapList(res.data, const ['dispatches', 'items', 'data']);
       return list
           .whereType<Map>()
@@ -316,6 +326,7 @@ class CalendarService {
   Future<CalendarFleetDispatch> updateFleetDispatch(String id, Map<String, dynamic> payload) async {
     try {
       final res = await _dio.put('$_base/fleet/dispatches/${Uri.encodeComponent(id)}', data: payload);
+      _changed();
       return CalendarFleetDispatch.fromJson(_unwrapMap(res.data));
     } on DioException catch (e) {
       _rethrowApiError(e);
@@ -329,6 +340,7 @@ class CalendarService {
         '$_base/fleet/dispatches/${Uri.encodeComponent(id)}',
         data: {'reason': (reason ?? '').trim().isEmpty ? null : reason!.trim()},
       );
+      _changed();
     } on DioException catch (e) {
       _rethrowApiError(e);
     }
@@ -407,6 +419,7 @@ class CalendarService {
         '$_base/fleet/requests/${Uri.encodeComponent(id)}/approve',
         data: {'vehicleId': vehicleId, 'driverId': (driverId ?? '').isEmpty ? null : driverId},
       );
+      _changed();
       return CalendarFleetRequest.fromJson(_unwrapMap(res.data));
     } on DioException catch (e) {
       _rethrowApiError(e);
@@ -417,6 +430,7 @@ class CalendarService {
   Future<List<CalendarFleetRequest>> approveFleetRequestsBatch(Map<String, dynamic> payload) async {
     try {
       final res = await _dio.post('$_base/fleet/requests/approve-batch', data: payload);
+      _changed();
       return _unwrapList(res.data, const ['requests', 'items', 'data'])
           .whereType<Map>()
           .map((e) => CalendarFleetRequest.fromJson(Map<String, dynamic>.from(e)))
