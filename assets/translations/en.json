@@ -3879,6 +3879,7 @@
   "models.notif.cat_maintenance": "Maintenance & Incidents",
   "models.notif.cat_procedure": "Procedures",
   "models.notif.cat_security": "Security & Account",
+  "models.notif.cat_system": "System",
   "models.notif.cat_workspace": "Workspace",
   "models.notif.days_ago": "{n} days ago",
   "models.notif.default_title": "New notification",

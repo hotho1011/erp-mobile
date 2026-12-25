@@ -191,6 +191,7 @@ abstract final class MobileIconSlots {
   static const notificationInventory = 'notification.inventory';
   static const notificationMaintenance = 'notification.maintenance';
   static const notificationProcedure = 'notification.procedure';
+  static const notificationSystem = 'notification.system';
   static const notificationSocial = 'notification.social';
   static const notificationWorkspace = 'notification.workspace';
   static const shellHome = 'shell.home';
@@ -749,6 +750,7 @@ abstract final class MobileIconSlots {
     notificationInventory,
     notificationMaintenance,
     notificationProcedure,
+    notificationSystem,
     notificationSocial,
     notificationWorkspace,
     shellHome,

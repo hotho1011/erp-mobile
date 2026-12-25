@@ -1854,6 +1854,10 @@
       "kind": "shared"
     },
     {
+      "id": "notification.system",
+      "kind": "shared"
+    },
+    {
       "id": "notification.workspace",
       "kind": "shared"
     },

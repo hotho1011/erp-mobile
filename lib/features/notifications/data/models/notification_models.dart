@@ -381,8 +381,21 @@ class NotificationRecord {
 
   String get categoryVietnamese => formatCategoryLabel(category);
 
+  /// Thông báo hệ thống do quản trị nền tảng gửi (bảo trì, nghỉ lễ): nhóm `identity`, loại `system`.
+  bool get isSystemAnnouncement => module == NotificationModule.identity && category == 'system';
+
+  /// Nhãn nhóm hiện trên thẻ thông báo: thông báo hệ thống ghi "Hệ thống" thay cho "Bảo mật & Tài khoản".
+  String get moduleLabel => isSystemAnnouncement ? 'models.notif.cat_system'.tr() : module.displayName;
+
+  /// Vị trí icon của thẻ (thông báo hệ thống có vị trí riêng `notification.system`).
+  String get iconSlot => isSystemAnnouncement ? MobileIconSlots.notificationSystem : module.slot;
+
+  IconData get moduleIcon => isSystemAnnouncement ? LucideIcons.megaphone : module.icon;
+
   static String formatCategoryLabel(String category) {
     switch (category) {
+      case 'system':
+        return 'Thông báo hệ thống';
       case 'announcement':
         return 'Thông báo và bài cần đọc';
       case 'calendar':

@@ -3879,6 +3879,7 @@
   "models.notif.cat_maintenance": "Bảo trì & Sự cố",
   "models.notif.cat_procedure": "Quy trình",
   "models.notif.cat_security": "Bảo mật & Tài khoản",
+  "models.notif.cat_system": "Hệ thống",
   "models.notif.cat_workspace": "Không gian làm việc",
   "models.notif.days_ago": "{n} ngày trước",
   "models.notif.default_title": "Thông báo mới",

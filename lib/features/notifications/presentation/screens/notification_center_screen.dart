@@ -330,7 +330,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
         final match = n.title.toLowerCase().contains(kw) ||
             n.body.toLowerCase().contains(kw) ||
             n.categoryVietnamese.toLowerCase().contains(kw) ||
-            n.module.displayName.toLowerCase().contains(kw);
+            n.moduleLabel.toLowerCase().contains(kw);
         if (!match) return false;
       }
       return true;
@@ -623,7 +623,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                 color: n.module.color.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: BrandSlotIcon.lucide(n.module.slot, n.module.icon, size: 20, color: n.module.color),
+              child: BrandSlotIcon.lucide(n.iconSlot, n.moduleIcon, size: 20, color: n.module.color),
             ),
             const SizedBox(width: 12),
 
@@ -700,7 +700,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'notif.module_label'.tr(args: {'module': n.module.displayName}),
+                          'notif.module_label'.tr(args: {'module': n.moduleLabel}),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 10.5, color: n.module.color, fontWeight: FontWeight.w600),
