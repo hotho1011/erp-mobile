@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/i18n/app_i18n.dart';
 import '../../../call/domain/call_launch_inbox.dart';
 import '../../../chat/data/models/chat_models.dart';
+import '../../../chat/data/services/chat_image_compress.dart';
 import '../../../chat/presentation/thread/chat_attachment_mime.dart';
 import '../../../chat/presentation/thread/chat_thread_backend.dart';
 import '../../../chat/presentation/thread/chat_thread_card_hooks.dart';
@@ -363,16 +364,23 @@ class ConnectChatThreadBackend extends ChatThreadBackend with ChatThreadCardHook
     final uploaded = <ChatAttachment>[];
     var failed = 0;
     for (final f in files) {
-      if (f.bytes.isEmpty || f.bytes.length > maxUploadBytes) {
+      if (f.bytes.isEmpty) {
         failed++;
         continue;
       }
       try {
+        final contentType = guessChatMimeType(f.name);
+        // Nút "Ảnh, video": ảnh được nén trước khi tải lên (nút "Tệp" gửi nguyên bản); giới hạn dung lượng tính theo bản gửi đi.
+        final compressed = imagesOnly ? await compressChatImage(f.bytes, fileName: f.name, contentType: contentType) : null;
+        if ((compressed?.bytes.length ?? f.bytes.length) > maxUploadBytes) {
+          failed++;
+          continue;
+        }
         final a = await repository.uploadAttachment(
           conversationId: conversationId,
-          bytes: f.bytes,
-          fileName: f.name,
-          contentType: guessChatMimeType(f.name),
+          bytes: compressed?.bytes ?? f.bytes,
+          fileName: compressed?.fileName ?? f.name,
+          contentType: compressed?.contentType ?? contentType,
         );
         uploaded.add(connectAttachmentToChat(a));
       } catch (_) {

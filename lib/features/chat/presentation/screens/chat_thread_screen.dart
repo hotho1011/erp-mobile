@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/i18n/app_i18n.dart';
 import '../../data/models/chat_models.dart';
 import '../../data/services/chat_draft_store.dart';
+import '../../data/services/chat_image_compress.dart';
 import '../../data/services/chat_draft_logic.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
@@ -714,7 +715,8 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> with WidgetsBinding
     if (_isUploadingAttachments) return;
     XFile? photo;
     try {
-      photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 85);
+      // Không đặt imageQuality: ảnh chụp được nén một lần ở [compressChatImage] (2048 px, JPEG 80, bỏ EXIF/GPS).
+      photo = await ImagePicker().pickImage(source: ImageSource.camera);
     } catch (e) {
       if (!mounted) return;
       _snack('chat.composer.camera_error'.tr(args: {'error': '$e'}), error: true);
@@ -736,7 +738,8 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> with WidgetsBinding
           : lower.endsWith('.webp')
           ? 'image/webp'
           : 'image/jpeg';
-      final result = await _backend.uploadPasted(bytes, mimeType);
+      final compressed = await compressChatImage(bytes, fileName: photo.name, contentType: mimeType);
+      final result = await _backend.uploadPasted(compressed?.bytes ?? bytes, compressed?.contentType ?? mimeType);
       if (!mounted) return;
       final uploaded = result.attachment;
       setState(() {
@@ -1020,7 +1023,10 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> with WidgetsBinding
     }
     if (_isUploadingAttachments) return;
     setState(() => _isUploadingAttachments = true);
-    final res = await _backend.uploadPasted(bytes, mime);
+    // Ảnh dán lớn (ảnh chụp màn hình, ảnh gốc) được nén như nút ảnh; GIF/nhãn động giữ nguyên.
+    final compressed = await compressChatImage(bytes, fileName: 'anh-dan', contentType: mime);
+    if (!mounted) return;
+    final res = await _backend.uploadPasted(compressed?.bytes ?? bytes, compressed?.contentType ?? mime);
     if (!mounted) return;
     setState(() {
       _isUploadingAttachments = false;

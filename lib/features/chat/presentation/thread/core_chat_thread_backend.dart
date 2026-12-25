@@ -5,6 +5,7 @@ import '../../../../core/realtime/realtime_service.dart';
 import '../../data/models/chat_models.dart';
 import '../providers/chat_provider.dart';
 import '../../data/services/chat_service.dart';
+import '../../data/services/chat_image_compress.dart';
 import '../../data/services/chat_upload_source.dart';
 import '../widgets/sheets/chat_forward_sheet.dart';
 import '../widgets/sheets/chat_reminders_sheet.dart';
@@ -120,14 +121,21 @@ class CoreChatThreadBackend extends ChatThreadBackend {
     // Lần lượt từng tệp, đọc theo luồng; đang có cuộc gọi thì tải chậm lại để cuộc gọi không giật.
     for (final file in files) {
       final size = file.lengthSync() ?? await file.length() ?? 0;
+      final contentType = chatUploadContentType(file.name);
+      // Nút "Ảnh, video": ảnh được nén trước khi tải lên (nút "Tệp" gửi nguyên bản).
+      final compressed = imagesOnly && chatImageWorthCompressing(fileName: file.name, contentType: contentType, sizeBytes: size)
+          ? await compressChatImage(await file.readAsBytes(), fileName: file.name, contentType: contentType)
+          : null;
       final result = await _service.uploadAttachmentFrom(
         conversationId: conversation.id,
-        source: ChatUploadSource(
-          fileName: file.name,
-          contentType: chatUploadContentType(file.name),
-          sizeBytes: size,
-          open: file.readAsByteStream,
-        ),
+        source: compressed != null
+            ? ChatUploadSource.bytes(compressed.bytes, fileName: compressed.fileName, contentType: compressed.contentType)
+            : ChatUploadSource(
+                fileName: file.name,
+                contentType: contentType,
+                sizeBytes: size,
+                open: file.readAsByteStream,
+              ),
       );
       final attachment = result.attachment;
       if (attachment != null) {
