@@ -12,6 +12,7 @@ import '../../domain/calendar_pending.dart';
 import '../widgets/calendar_event_detail_sheet.dart';
 import '../widgets/calendar_event_form_sheet.dart';
 import '../widgets/calendar_fleet_tab.dart';
+import '../widgets/calendar_sync_sheet.dart';
 import '../../../../core/theme/text_scale.dart';
 import 'package:power_quality_analysis/core/theme/web_theme/web_palette.g.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -446,6 +447,11 @@ class _CalendarScreenState extends State<CalendarScreen> with SingleTickerProvid
               if (_tabController.index == 1) _loadRoomBookings();
             },
             child: const Text('Hôm nay', style: TextStyle(color: WebPalette.info400X38bdf8, fontWeight: FontWeight.w600)),
+          ),
+          IconButton(
+            icon: BrandSlotIcon.lucide(MobileIconSlots.calendarSync, LucideIcons.calendarSync, size: 20),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => CalendarSyncSheet.show(context, canChooseScope: auth.canViewCalendarTeam),
           ),
           IconButton(
             icon: BrandSlotIcon.lucide(MobileIconSlots.calendarRefresh, LucideIcons.refreshCw, size: 20),

@@ -15,6 +15,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'features/notifications/data/services/push_notification_service.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
+import 'features/calendar/sync/calendar_sync_service.dart';
 import 'features/analysis/presentation/providers/analysis_provider.dart';
 import 'features/notifications/presentation/providers/notification_provider.dart';
 import 'features/chat/presentation/providers/chat_provider.dart';
@@ -99,6 +100,7 @@ Future<void> main() async {
   final auth = AuthProvider();
   final chat = ChatProvider();
   bindCallsToAuth(auth, chat);
+  bindCalendarSyncToAuth(auth);
 
   runApp(
     MultiProvider(
@@ -140,6 +142,23 @@ void bindCallsToAuth(AuthProvider auth, ChatProvider chat) {
 
   // Vi tác vụ: không gắn giữa lúc notifyListeners đang chạy (bộ nghe khác có thể đang dựng lại), nhưng cũng không chờ khung hình.
   auth.addListener(() => scheduleMicrotask(bind));
+}
+
+/// Đồng bộ lịch điện thoại theo phiên: chỉ tài khoản nhân viên; đổi tài khoản/tenant, đăng xuất, mất quyền xem Lịch thì
+/// [CalendarSyncService] gỡ sự kiện app đã tạo cho tài khoản cũ.
+void bindCalendarSyncToAuth(AuthProvider auth) {
+  void bind() {
+    final uid = auth.userId ?? '';
+    final tenantId = (auth.tenantId ?? '').trim();
+    final tenant = tenantId.isNotEmpty ? tenantId : (auth.tenantSlug ?? '').trim();
+    final staff = auth.isLoggedIn && !auth.isCustomerSession && uid.isNotEmpty && tenant.isNotEmpty;
+    unawaited(CalendarSyncService.instance.bindSession(
+      staff ? CalendarSyncSession(tenant: tenant, userId: uid, canView: auth.canViewCalendar) : null,
+    ));
+  }
+
+  // Chỉ gắn sau khi đã đọc xong phiên đã lưu: gắn sớm (phiên còn trống) sẽ bị hiểu là đăng xuất và gỡ lịch đã đồng bộ.
+  auth.addListener(() => auth.ready.then((_) => scheduleMicrotask(bind)));
 }
 
 class MyApp extends StatefulWidget {

@@ -86,6 +86,8 @@ dependencies:
   local_auth: ^3.0.2
   # Ghi âm tin nhắn thoại (nhấn giữ 🎤 ở ô soạn). Ghim 6.2.1 vì 7.x cần Dart ^3.12 (máy đang Dart 3.11); phát lại dùng video_player sẵn có.
   record: 6.2.1
+  # Đồng bộ lịch ERP vào lịch điện thoại (Android CalendarContract, iOS EventKit). Ghim 0.8.1: bản cuối còn chạy Dart 3.11 (0.9+ cần Dart ^3.12).
+  device_calendar_plus: 0.8.1
 
 dev_dependencies:
   flutter_test:

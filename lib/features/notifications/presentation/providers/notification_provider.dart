@@ -5,6 +5,7 @@ import '../../../../core/realtime/realtime_service.dart';
 import '../../data/models/notification_models.dart';
 import '../../data/services/notification_service.dart';
 import '../../data/services/push_notification_service.dart';
+import '../../../calendar/sync/calendar_sync_service.dart';
 
 class NotificationProvider extends ChangeNotifier {
   final NotificationService _service = NotificationService();
@@ -79,6 +80,8 @@ class NotificationProvider extends ChangeNotifier {
       'notification.created',
       (payload) {
         _scheduleSilentListRefresh();
+        // Thông báo của Lịch biểu (mời họp, đổi/huỷ lịch...): cập nhật lịch đã đồng bộ sang điện thoại.
+        CalendarSyncService.instance.onRealtimeNotification(payload);
         if (shouldShowRealtimeToast(payload)) {
           onRealtimeToast?.call(payload);
         }

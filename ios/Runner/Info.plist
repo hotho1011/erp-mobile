@@ -10,6 +10,12 @@
 	<string>Savina cần vị trí của bạn để xác thực địa điểm chấm công.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Ứng dụng cần đọc danh bạ để bạn chọn người gửi danh thiếp trong tin nhắn.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Đưa lịch SVN ERP vào lịch điện thoại.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Đưa lịch SVN ERP vào lịch điện thoại và cập nhật khi lịch thay đổi.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Đưa lịch SVN ERP vào lịch điện thoại.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Ứng dụng cần camera để quét mã QR, bật hình trong cuộc gọi video và chụp ảnh đính kèm.</string>
 	<key>NSFaceIDUsageDescription</key>

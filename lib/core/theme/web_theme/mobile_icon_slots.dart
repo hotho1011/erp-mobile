@@ -62,6 +62,8 @@ abstract final class MobileIconSlots {
   static const appUpdateNotice = 'mobile.app-update.notice';
   static const applicationsValue = 'mobile.applications.value';
   static const calendarRefresh = 'mobile.calendar.refresh';
+  /// Nút "Đồng bộ lịch điện thoại" trên thanh đầu màn Lịch biểu.
+  static const calendarSync = 'mobile.calendar.sync';
   static const callAllowMedia = 'mobile.call.allow-media';
   static const callAudioBluetooth = 'mobile.call.audio-bluetooth';
   static const callAudioEarpiece = 'mobile.call.audio-earpiece';
@@ -621,6 +623,7 @@ abstract final class MobileIconSlots {
     appUpdateNotice,
     applicationsValue,
     calendarRefresh,
+    calendarSync,
     callAllowMedia,
     callAudioBluetooth,
     callAudioEarpiece,

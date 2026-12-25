@@ -13608,5 +13608,16 @@
   "auth.forgot.done": "A new password has been sent to your personal email",
   "auth.forgot.back_to_login": "Back to sign in",
   "auth.forgot.unsupported": "Not available on this server",
-  "account.recovery.enter_code": "Enter code"
+  "account.recovery.enter_code": "Enter code",
+  "calendar.sync.title": "Sync to phone calendar",
+  "calendar.sync.scope_mine": "Mine",
+  "calendar.sync.scope_all": "Everyone",
+  "calendar.sync.calendar": "Calendar",
+  "calendar.sync.status_syncing": "Syncing…",
+  "calendar.sync.status_done": "Synced {time}",
+  "calendar.sync.status_error": "Sync incomplete",
+  "calendar.sync.no_permission": "No calendar access",
+  "calendar.sync.open_settings": "Open Settings",
+  "calendar.sync.no_calendar": "No writable calendar",
+  "calendar.sync.now": "Sync now"
 }
